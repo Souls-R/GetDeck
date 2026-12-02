@@ -240,12 +240,6 @@
     "card_type": "standard"
   },
   {
-    "id": 3199,
-    "name": "破械焰魔天 阎魔",
-    "phash": "eb343a119279c238c448e452613261a24466e646b036d22ea47c345c915e995e",
-    "card_type": "standard"
-  },
-  {
     "id": 3401,
     "name": "拉之翼神龙",
     "phash": "037cc776cc1bcbd826d93d59934de7c6c9e6f161b0b156b566e463ede939e31a",
@@ -85194,6 +85188,12 @@
     "card_type": "pendulum"
   },
   {
+    "id": 22705,
+    "name": "解码语者・整合",
+    "phash": "2dcb2a4d5ce54d17068c3967ab076b46ad635e9127454fa599943d1efc987eb3",
+    "card_type": "standard"
+  },
+  {
     "id": 22710,
     "name": "虹之桥",
     "phash": "76013b8138332926772e1ace5cced3dc719c759cae3ce83f586e74af9937997c",
@@ -85269,6 +85269,12 @@
     "id": 22736,
     "name": "神鸣",
     "phash": "92ec26e962bda71c270f75b39db3c9996318852dc73666126d1727c365892435",
+    "card_type": "standard"
+  },
+  {
+    "id": 22743,
+    "name": "完美智能・海德拉驱动龙",
+    "phash": "c951ce695f2c572a6c0b612de31c677c0372e672dbe2cba58f6197618a73f923",
     "card_type": "standard"
   },
   {
@@ -85986,6 +85992,18 @@
     "card_type": "standard"
   },
   {
+    "id": 23033,
+    "name": "黑色混元之魔术师 黑暗混沌",
+    "phash": "1b4e335e96de5a9ecc37ac21792bb0bca9ecab9c553ce59a8c43986333d367f3",
+    "card_type": "standard"
+  },
+  {
+    "id": 23034,
+    "name": "光与暗的战士 混沌士兵",
+    "phash": "c29923db238f431b2173c132480e22cd822dc08943ea2bce07dd2ba584a57072",
+    "card_type": "standard"
+  },
+  {
     "id": 23035,
     "name": "混沌三幻魔",
     "phash": "d9cdd209b2a99a396a696e6c47234bd1cfd3e185f39019c291aab35cbadc3df0",
@@ -86049,6 +86067,12 @@
     "id": 23169,
     "name": "魔女工艺・消散",
     "phash": "93a58bec46bc9472d8f0e8a474e03ce08ef099e1d9f14e1ac40ca44161110a18",
+    "card_type": "standard"
+  },
+  {
+    "id": 23173,
+    "name": "破械焰魔天 阎魔",
+    "phash": "eb343a119279c238c448e452613261a24466e646b036d22ea47c345c915e995e",
     "card_type": "standard"
   },
   {

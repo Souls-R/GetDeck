@@ -1,6 +1,36 @@
 {
   "updates": [
     {
+      "version": "202611251835",
+      "sync_date": "2026-12-02T05:56:32Z",
+      "added_cards": [
+        {
+          "id": 22705,
+          "name": "解码语者・整合"
+        },
+        {
+          "id": 22743,
+          "name": "完美智能・海德拉驱动龙"
+        },
+        {
+          "id": 23033,
+          "name": "黑色混元之魔术师 黑暗混沌"
+        },
+        {
+          "id": 23034,
+          "name": "光与暗的战士 混沌士兵"
+        },
+        {
+          "id": 23173,
+          "name": "破械焰魔天 阎魔"
+        }
+      ],
+      "updated_cards": [],
+      "total_cards": 14385,
+      "added_count": 5,
+      "updated_count": 0
+    },
+    {
       "version": "20261124",
       "sync_date": "2026-11-24T19:36:07Z",
       "added_cards": [
