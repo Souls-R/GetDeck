@@ -49,14 +49,6 @@
           "name": "无限狱死亡枪手"
         },
         {
-          "id": 22744,
-          "name": "人工生命体衍生物"
-        },
-        {
-          "id": 22745,
-          "name": "暗之神衍生物"
-        },
-        {
           "id": 22809,
           "name": "防火墙龙・奇点"
         },
@@ -71,10 +63,6 @@
         {
           "id": 22929,
           "name": "锈铁猛犸"
-        },
-        {
-          "id": 22939,
-          "name": "铁渣衍生物"
         },
         {
           "id": 23135,
@@ -183,8 +171,8 @@
           "name": "扑通通梅尔菲时间"
         }
       ],
-      "total_cards": 14417,
-      "added_count": 32,
+      "total_cards": 14215,
+      "added_count": 29,
       "updated_count": 12
     },
     {
@@ -213,7 +201,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14385,
+      "total_cards": 14186,
       "added_count": 5,
       "updated_count": 0
     },
@@ -298,10 +286,6 @@
           "name": "冒名者替换"
         },
         {
-          "id": 23314,
-          "name": "冒名者衍生物"
-        },
-        {
           "id": 23387,
           "name": "三幻魔之天坏"
         }
@@ -384,8 +368,8 @@
           "name": "护石庭园"
         }
       ],
-      "total_cards": 14381,
-      "added_count": 21,
+      "total_cards": 14182,
+      "added_count": 20,
       "updated_count": 19
     },
     {
@@ -439,7 +423,7 @@
           "name": "超元特防队 暗夜屠杀者"
         }
       ],
-      "total_cards": 14360,
+      "total_cards": 14162,
       "added_count": 9,
       "updated_count": 2
     },
@@ -490,10 +474,6 @@
         {
           "id": 22804,
           "name": "超魔导龙骑士－真红眼德拉古恩"
-        },
-        {
-          "id": 23030,
-          "name": "机兽衍生物"
         },
         {
           "id": 23128,
@@ -738,8 +718,8 @@
           "name": "魔女工艺掌门・大魔女桑德里永"
         }
       ],
-      "total_cards": 14351,
-      "added_count": 39,
+      "total_cards": 14153,
+      "added_count": 38,
       "updated_count": 33
     },
     {
@@ -764,7 +744,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14327,
+      "total_cards": 14130,
       "added_count": 4,
       "updated_count": 0
     },
@@ -802,7 +782,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14324,
+      "total_cards": 14127,
       "added_count": 7,
       "updated_count": 0
     },
@@ -843,10 +823,6 @@
           "name": "风灵使 薇茵"
         },
         {
-          "id": 22309,
-          "name": "武装转生衍生物"
-        },
-        {
           "id": 22822,
           "name": "精灵术的操控者"
         },
@@ -857,10 +833,6 @@
         {
           "id": 22925,
           "name": "暗翳之信仰者 朦胧裘德"
-        },
-        {
-          "id": 23031,
-          "name": "极花之大耀圣衍生物"
         },
         {
           "id": 23137,
@@ -981,8 +953,8 @@
           "name": "魔法名－“洛萨门蒂”新世界的开始"
         }
       ],
-      "total_cards": 14317,
-      "added_count": 16,
+      "total_cards": 14120,
+      "added_count": 14,
       "updated_count": 26
     },
     {
@@ -999,7 +971,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14303,
+      "total_cards": 14108,
       "added_count": 2,
       "updated_count": 0
     },
@@ -1021,7 +993,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14301,
+      "total_cards": 14106,
       "added_count": 3,
       "updated_count": 0
     },
@@ -1236,7 +1208,7 @@
           "name": "小丑戏帮《终演》"
         }
       ],
-      "total_cards": 14302,
+      "total_cards": 14107,
       "added_count": 25,
       "updated_count": 26
     },
@@ -1254,7 +1226,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14277,
+      "total_cards": 14082,
       "added_count": 2,
       "updated_count": 0
     },
@@ -1664,7 +1636,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14275,
+      "total_cards": 14080,
       "added_count": 166,
       "updated_count": 0
     },
@@ -1698,7 +1670,7 @@
           "name": "冰结界之龙胤 千枪龙"
         }
       ],
-      "total_cards": 14109,
+      "total_cards": 13914,
       "added_count": 0,
       "updated_count": 6
     },
@@ -1706,10 +1678,6 @@
       "version": "202608051311",
       "sync_date": "2026-08-06T03:21:35Z",
       "added_cards": [
-        {
-          "id": 3002,
-          "name": "WCS2026"
-        },
         {
           "id": 3113,
           "name": "神圣心护罩－心灵之力－"
@@ -1769,10 +1737,6 @@
         {
           "id": 22169,
           "name": "禁忌的圣冠"
-        },
-        {
-          "id": 22183,
-          "name": "堕天使衍生物"
         },
         {
           "id": 22206,
@@ -1936,8 +1900,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14109,
-      "added_count": 57,
+      "total_cards": 13914,
+      "added_count": 55,
       "updated_count": 0
     },
     {
@@ -1954,7 +1918,7 @@
           "name": "灵主王之波动"
         }
       ],
-      "total_cards": 14052,
+      "total_cards": 13859,
       "added_count": 0,
       "updated_count": 2
     },
@@ -2064,7 +2028,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14052,
+      "total_cards": 13859,
       "added_count": 25,
       "updated_count": 0
     },
@@ -2094,7 +2058,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14028,
+      "total_cards": 13835,
       "added_count": 5,
       "updated_count": 0
     },
@@ -2215,10 +2179,6 @@
           "name": "惊喜结合"
         },
         {
-          "id": 22323,
-          "name": "惊喜衍生物"
-        },
-        {
           "id": 22515,
           "name": "重装骑士 巴别双层列车"
         },
@@ -2287,10 +2247,6 @@
           "name": "北十字炮击"
         },
         {
-          "id": 22590,
-          "name": "时刻表衍生物"
-        },
-        {
           "id": 22729,
           "name": "四天之龙 清透翼同步龙"
         },
@@ -2304,8 +2260,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14023,
-      "added_count": 50,
+      "total_cards": 13830,
+      "added_count": 48,
       "updated_count": 0
     },
     {
@@ -2334,7 +2290,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13973,
+      "total_cards": 13782,
       "added_count": 5,
       "updated_count": 0
     },
@@ -2588,7 +2544,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13968,
+      "total_cards": 13777,
       "added_count": 61,
       "updated_count": 0
     },
@@ -2790,7 +2746,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13907,
+      "total_cards": 13716,
       "added_count": 48,
       "updated_count": 0
     },
@@ -2820,7 +2776,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13859,
+      "total_cards": 13668,
       "added_count": 5,
       "updated_count": 0
     },
@@ -2998,7 +2954,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13854,
+      "total_cards": 13663,
       "added_count": 42,
       "updated_count": 0
     },
@@ -3028,7 +2984,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13812,
+      "total_cards": 13621,
       "added_count": 5,
       "updated_count": 0
     },
@@ -3178,7 +3134,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13807,
+      "total_cards": 13616,
       "added_count": 35,
       "updated_count": 0
     },
@@ -3344,7 +3300,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13772,
+      "total_cards": 13581,
       "added_count": 39,
       "updated_count": 0
     },
@@ -3374,7 +3330,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13733,
+      "total_cards": 13542,
       "added_count": 5,
       "updated_count": 0
     },
@@ -3580,7 +3536,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13728,
+      "total_cards": 13537,
       "added_count": 49,
       "updated_count": 0
     },
@@ -3614,7 +3570,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13679,
+      "total_cards": 13488,
       "added_count": 6,
       "updated_count": 0
     }

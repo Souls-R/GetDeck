@@ -1,11 +1,5 @@
 [
   {
-    "id": 3002,
-    "name": "WCS2026",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 3105,
     "name": "真红眼超越黑龙",
     "phash": "b6cc4e1aa7a153a333e3ab455a8378c3dac198cc6b6553475b334a6383db2797",
@@ -453,606 +447,6 @@
     "id": 3899,
     "name": "闪刀姬－篝",
     "phash": "cc6324c96d612d4334ef4ece635a34c792ec73ea03790319061101727760d351",
-    "card_type": "standard"
-  },
-  {
-    "id": 3900,
-    "name": "昆虫怪兽衍生物",
-    "phash": "a63468c89aee92b4cc64934c393f35370357465442365213939d874cea8c4823",
-    "card_type": "standard"
-  },
-  {
-    "id": 3901,
-    "name": "库里波衍生物",
-    "phash": "f3029164036d6732b33391637969b9669968d96d793733373137331737597ac0",
-    "card_type": "standard"
-  },
-  {
-    "id": 3902,
-    "name": "羊衍生物",
-    "phash": "2e400f234346f3d899c929e00cc3ac81bc8150c07ac078c0617883ad0e4c3d60",
-    "card_type": "standard"
-  },
-  {
-    "id": 3903,
-    "name": "羊衍生物",
-    "phash": "9d01864f631c29330c310c4b9c9c74b864e14cf04478a47d853c43b786679f61",
-    "card_type": "standard"
-  },
-  {
-    "id": 3904,
-    "name": "羊衍生物",
-    "phash": "39000d47e71c531b59362c7364da44dc14d010c009c09168c374476c0f6c7d44",
-    "card_type": "standard"
-  },
-  {
-    "id": 3905,
-    "name": "羊衍生物",
-    "phash": "1d010e23477a13d809b6c9c8ccc64cc31cc39cea346eac76313ea38fc6416d64",
-    "card_type": "standard"
-  },
-  {
-    "id": 3906,
-    "name": "兵蚁衍生物",
-    "phash": "dae8f7c8fcc4f5c5f324e204cf50db18f338df58f3c9e968fd446c263c061e07",
-    "card_type": "standard"
-  },
-  {
-    "id": 3907,
-    "name": "史莱姆怪兽衍生物",
-    "phash": "ecf06e697368717038619e648f482c434c6c1e273a3776906c694edbde7b9701",
-    "card_type": "standard"
-  },
-  {
-    "id": 3908,
-    "name": "邪神衍生物",
-    "phash": "4081c00001000a114c422c2348010f1bf724dc4ccdd8060c1e268e829b14115d",
-    "card_type": "standard"
-  },
-  {
-    "id": 3909,
-    "name": "毒蛇衍生物",
-    "phash": "0e60d3e0c0716002711eb9383970197c19641ff0336031607920edb09c999e09",
-    "card_type": "standard"
-  },
-  {
-    "id": 3910,
-    "name": "裂蕈牙衍生物",
-    "phash": "387139b9a198257e673876903a193b24f626c54c875a97190329b2299318e1b6",
-    "card_type": "standard"
-  },
-  {
-    "id": 3911,
-    "name": "克隆衍生物",
-    "phash": "5e16b71ac719be318927b3032f07ad85af4d270711120c17cd0dd789b309b118",
-    "card_type": "standard"
-  },
-  {
-    "id": 3912,
-    "name": "魔草衍生物",
-    "phash": "5858585a1fd25ac46960eaece6e6e4a66c363ca3bc8d9b8db19895989110d752",
-    "card_type": "standard"
-  },
-  {
-    "id": 3913,
-    "name": "幻镜鸟衍生物",
-    "phash": "6be633f263d069ca254917551ecc2fdb8fdb84d941cac9c2b7c857d450e52027",
-    "card_type": "standard"
-  },
-  {
-    "id": 3914,
-    "name": "金属魔鬼衍生物",
-    "phash": "43b251e4a8f9ce90ee81ec61564d638eb929988d890dc60466f6a6f5be398499",
-    "card_type": "standard"
-  },
-  {
-    "id": 3915,
-    "name": "扰乱怪衍生物",
-    "phash": "cd3ce7397b325d0cef09cf16fd04351679967d9b37142704261db90d998c1b92",
-    "card_type": "standard"
-  },
-  {
-    "id": 3916,
-    "name": "扰乱怪衍生物",
-    "phash": "f754f9c83c183d197bc87649ed21e931790279c27bcfd925eb4c22dba1dbc123",
-    "card_type": "standard"
-  },
-  {
-    "id": 3917,
-    "name": "扰乱怪衍生物",
-    "phash": "d97aae7037697369b2487951a60996253a13b22326276e23c2115838cc38c20c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3918,
-    "name": "羔羊衍生物",
-    "phash": "654234651b6dc3cc79307d612d43b0fbf0b83959786032b1a659436f7752e6fb",
-    "card_type": "standard"
-  },
-  {
-    "id": 3919,
-    "name": "羔羊衍生物",
-    "phash": "6543346e73685bc7ef1837133b316b396b397211e4084c86b2737364275666fb",
-    "card_type": "standard"
-  },
-  {
-    "id": 3920,
-    "name": "巧诈衍生物",
-    "phash": "63aa33b0dc32d466d8445c552635b76665d9659076b33c9348b20eb13e707f60",
-    "card_type": "standard"
-  },
-  {
-    "id": 3921,
-    "name": "积木衍生物",
-    "phash": "c789e620cea04b894fd0c7cd4dce30da9a4d0e618cad06418f539b519f466704",
-    "card_type": "standard"
-  },
-  {
-    "id": 3922,
-    "name": "冥府的使者凯恩衍生物",
-    "phash": "396629336563c306f349e6c1e4d6cdb690a4f6d462d663f5117381b699f5b4f4",
-    "card_type": "standard"
-  },
-  {
-    "id": 3923,
-    "name": "幻魔衍生物",
-    "phash": "a609f982cd4cc6066e1437c5364e350d73ceb21e760e53265746cbcca7493d92",
-    "card_type": "standard"
-  },
-  {
-    "id": 3924,
-    "name": "幻魔殉教者衍生物",
-    "phash": "33cd3d911da59d2ed6186f1962b3b362bae2eccaa4ca32b377b13fa34f69db3c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3925,
-    "name": "绵毛衍生物",
-    "phash": "b705ef017f001f269f0edd0c5d2c9f062f01ff24fb046f04a74cb30c37171b05",
-    "card_type": "standard"
-  },
-  {
-    "id": 3926,
-    "name": "绵毛衍生物",
-    "phash": "73b077e05e838c87ad06ad0c6d05cf261f23b720bf22bf218f016f8177107b10",
-    "card_type": "standard"
-  },
-  {
-    "id": 3927,
-    "name": "附属零件衍生物",
-    "phash": "6043e00bc00f18078806b819e3387c6878607a687870e03cc299a06f0038009c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3928,
-    "name": "人造天使衍生物",
-    "phash": "d669ec5b3bc77ee6cc8c173e7698fe9978e071f2c7271627ea8ecf8fcf4fe73f",
-    "card_type": "standard"
-  },
-  {
-    "id": 3929,
-    "name": "双身小子衍生物",
-    "phash": "331cc2399830b037623b45b240ba280f328b33a323d934cc5ccc6cee68bc1cf0",
-    "card_type": "standard"
-  },
-  {
-    "id": 3930,
-    "name": "异娃衍生物",
-    "phash": "f3086e13ef1cdf4c8f492d4d5f64cb98c931f19136499b4067d9b23cd328270b",
-    "card_type": "standard"
-  },
-  {
-    "id": 3931,
-    "name": "火球衍生物",
-    "phash": "2c04268c2e030e434e0f9e1cbd1cd931301970ce6195c7be86088c8de01eec4d",
-    "card_type": "standard"
-  },
-  {
-    "id": 3932,
-    "name": "疯狂火焰衍生物",
-    "phash": "2777a6d5d383734e360c279e3f9e6f1ac794d2313313e1e191c1cb526b3a9fa0",
-    "card_type": "standard"
-  },
-  {
-    "id": 3933,
-    "name": "云魔物衍生物",
-    "phash": "ef43ef90dd781fe3afd1ff305f47cf188f193c0dfd01e361362e81088743e781",
-    "card_type": "standard"
-  },
-  {
-    "id": 3934,
-    "name": "马达衍生物",
-    "phash": "3f84e7003f02bf85ff0c3f16271727198772c566bb627532b539bd0653032f80",
-    "card_type": "standard"
-  },
-  {
-    "id": 3935,
-    "name": "铳士衍生物",
-    "phash": "05b840b01ce60bcc4d0f8203da1ca019a03b30749838793929ac574a5f733f15",
-    "card_type": "standard"
-  },
-  {
-    "id": 3936,
-    "name": "拷问衍生物",
-    "phash": "89e043d0cb36ab348b248e1c8e58a67ba5732d376e3ddc0ce59c637910ff90fe",
-    "card_type": "standard"
-  },
-  {
-    "id": 3937,
-    "name": "魔界蔷薇衍生物",
-    "phash": "319f9197329e84870c961a0f1e361e36793139e98c69bd726cf2da94b02339c7",
-    "card_type": "standard"
-  },
-  {
-    "id": 3938,
-    "name": "雷选配件衍生物",
-    "phash": "a7246894d8b467a60e333951e3809e1df918cc19ce5b331b17574ec7ce314f5b",
-    "card_type": "standard"
-  },
-  {
-    "id": 3939,
-    "name": "邪恶衍生物",
-    "phash": "de269812be45165b5712439b4b9a9b2e7bec6b6c2b6799c6d94b2517b334720c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3940,
-    "name": "黑焰衍生物",
-    "phash": "6cc97cda1e4e8c6c8e3c8d7c446c46b48e858dee99e39f631f734b31a2316619",
-    "card_type": "standard"
-  },
-  {
-    "id": 3941,
-    "name": "魔凤仙衍生物",
-    "phash": "3f897f03bf019f111f031f031d0b2919830d870d1f0d0f079f09cf1867034f02",
-    "card_type": "standard"
-  },
-  {
-    "id": 3942,
-    "name": "月亮衍生物",
-    "phash": "b834c956e250b230bb143b8c9dccad0666c6462266b3d526432e8f869b0786cc",
-    "card_type": "standard"
-  },
-  {
-    "id": 3943,
-    "name": "代谢衍生物",
-    "phash": "98419d65c61647186fcc864ca574a7641766a5b5c58856cb5b4dad259e530e79",
-    "card_type": "standard"
-  },
-  {
-    "id": 3944,
-    "name": "牡蛎衍生物",
-    "phash": "9f05dc18fc32bd501d2b3f0e27159d93db49ef4ca5562533f71937018f093305",
-    "card_type": "standard"
-  },
-  {
-    "id": 3945,
-    "name": "冰棺衍生物",
-    "phash": "4c13ed096d09cb19db1916133517cb34cc2d8b4b4e534f51e149c02ce097e09b",
-    "card_type": "standard"
-  },
-  {
-    "id": 3946,
-    "name": "常春藤衍生物",
-    "phash": "9e0f9e0fff04df039f0d2f05fb117f317e217e093e099e00be00bd411e075e83",
-    "card_type": "standard"
-  },
-  {
-    "id": 3947,
-    "name": "笔头菜衍生物",
-    "phash": "ff07f71077192f2dbf14b7161f379f27ab35bb198619dd147b05364966424c46",
-    "card_type": "standard"
-  },
-  {
-    "id": 3948,
-    "name": "蔷薇衍生物",
-    "phash": "cc9cf89879d139d61cb7172f1fa64c9356144f669e4c569857905343494fb1b4",
-    "card_type": "standard"
-  },
-  {
-    "id": 3949,
-    "name": "礼物恶魔衍生物",
-    "phash": "2c4b2da369a12b4297065d0f1f8c9f8c1f0f4f0ccf0dc719c719c78cc71c6709",
-    "card_type": "standard"
-  },
-  {
-    "id": 3950,
-    "name": "植物衍生物",
-    "phash": "4a6bcfd49376af276d2dcc1385151615d618a69cbf0e9b62bd329c56ea643be1",
-    "card_type": "standard"
-  },
-  {
-    "id": 3951,
-    "name": "种子衍生物",
-    "phash": "b44d216460b26038c474a631bf713b737b7173b263c70747674d3309331b291a",
-    "card_type": "standard"
-  },
-  {
-    "id": 3952,
-    "name": "针衍生物",
-    "phash": "5b6a52a655d64a6a488c9a6598f59000ef81bf0d9f06cf0283a30756eb14ed28",
-    "card_type": "standard"
-  },
-  {
-    "id": 3953,
-    "name": "梦魇恶魔衍生物",
-    "phash": "f366cacbdcdc98e08d6a0d6b0b6b074f8669936d326fa56f6d4e0ddb1fa33ffa",
-    "card_type": "standard"
-  },
-  {
-    "id": 3954,
-    "name": "棘龙衍生物",
-    "phash": "fc8c7d087980f7a0fb41ff419701ba817e83c64fab22326616096ddb754b744b",
-    "card_type": "standard"
-  },
-  {
-    "id": 3955,
-    "name": "岩石衍生物",
-    "phash": "3de3e791c621d374cb5ce94951ec98cd0c1e041a961dd32966b9e63263324306",
-    "card_type": "standard"
-  },
-  {
-    "id": 3956,
-    "name": "阿斯蒙衍生物",
-    "phash": "aa396ab1d89858d931cde2ccecdaaccd34ca72d2509639170927112f1c4f8d7c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3957,
-    "name": "德斯衍生物",
-    "phash": "a1acf2ace0c464e44873c858ad49494aa953997108690c6b0dc30dd30bc6e3ce",
-    "card_type": "standard"
-  },
-  {
-    "id": 3958,
-    "name": "幽灵衍生物",
-    "phash": "50ce206d613ce6198d691d7133e1a5e4a4246a58fe58da616e2674c6f8c578a4",
-    "card_type": "standard"
-  },
-  {
-    "id": 3959,
-    "name": "朱罗纪衍生物",
-    "phash": "18a69eb68be6c96a4c79cec9de2dbe24be047ec0b860f870f6d9b8c6b9238db9",
-    "card_type": "standard"
-  },
-  {
-    "id": 3960,
-    "name": "异虫衍生物",
-    "phash": "8b064d05271947c24f06c70ee7284f8e1f971f973e9d3f2c3f2019261adbe34d",
-    "card_type": "standard"
-  },
-  {
-    "id": 3961,
-    "name": "分机衍生物",
-    "phash": "860fe6cc39b29766ee6cf7d8f7d8f4d8f618f6d8ecc8ce649662735073e278c8",
-    "card_type": "standard"
-  },
-  {
-    "id": 3962,
-    "name": "爬虫妖衍生物",
-    "phash": "1b4f0f1fcf1c0f59925c194f0d5f2a663573895b5333d331273d2e0f6702c710",
-    "card_type": "standard"
-  },
-  {
-    "id": 3963,
-    "name": "蜘蛛衍生物",
-    "phash": "83c393d431047919dc9a132a73f273b219913bd19383c619f370616526e7b3c5",
-    "card_type": "standard"
-  },
-  {
-    "id": 3964,
-    "name": "灵魂衍生物",
-    "phash": "af28eb306307e713fe308f68a76127216f336f1bcf117743b3093b1a37063f46",
-    "card_type": "standard"
-  },
-  {
-    "id": 3965,
-    "name": "祭品石碑衍生物",
-    "phash": "9cc7d942ff44c71c61c970f230f2b0f230d270f26e88796819e69965b7653067",
-    "card_type": "standard"
-  },
-  {
-    "id": 3966,
-    "name": "玉米粒衍生物",
-    "phash": "5a325b3c721c6f0c6f2c2f0d9d0cd3ccc73c67de69dc4d8693879b1989191d13",
-    "card_type": "standard"
-  },
-  {
-    "id": 3967,
-    "name": "岩浆炎衍生物",
-    "phash": "3f023f434f0fcf3ccf316333d334d3619379333b639bc338e72c8d0e1f073f06",
-    "card_type": "standard"
-  },
-  {
-    "id": 3968,
-    "name": "核成衍生物",
-    "phash": "278a7792470d9ba997259b9a931d0d676f26aee513e6a8cecccec6e9e6c8c2e6",
-    "card_type": "standard"
-  },
-  {
-    "id": 3969,
-    "name": "星蚀衍生物",
-    "phash": "3c8dbe0e1c521f4b5b494949c1dd92cc894793430cd34ece32cea1dec3421f0f",
-    "card_type": "standard"
-  },
-  {
-    "id": 3970,
-    "name": "华尔滋衍生物",
-    "phash": "7cf922db92cdd8d4d4e6d8e831e5a8e6a6ecb1f010f389f22972a33a04fe1d27",
-    "card_type": "standard"
-  },
-  {
-    "id": 3971,
-    "name": "灵摆衍生物",
-    "phash": "1f377f293f0b1f232f037f057f017f017f037f031e035e033e037c01dc019d41",
-    "card_type": "standard"
-  },
-  {
-    "id": 3972,
-    "name": "二重身衍生物",
-    "phash": "1e00cf04c70ca609b14202c3a6c2a0c88011a733cf25588d5cc2de66dc247f00",
-    "card_type": "standard"
-  },
-  {
-    "id": 3973,
-    "name": "极星兽衍生物",
-    "phash": "4fb40f1e660ed696cf91cd04d446ccc4c9d9a9dd11fc9dec0bfb1363287d616f",
-    "card_type": "standard"
-  },
-  {
-    "id": 3974,
-    "name": "英灵衍生物",
-    "phash": "269b2ccbbd61df222e99eb98279b769966b964a96dc9d8e4182d082b20538000",
-    "card_type": "standard"
-  },
-  {
-    "id": 3975,
-    "name": "邪精衍生物",
-    "phash": "8874c134dc12fc0a341b38135e14ec94180f4f0d9f262d237d65c460c5b66de6",
-    "card_type": "standard"
-  },
-  {
-    "id": 3976,
-    "name": "鼠骨Ｊｒ．衍生物",
-    "phash": "67dced6c88318331bb4c690af416b09cba949c194d9adb969f818cf18c29c749",
-    "card_type": "standard"
-  },
-  {
-    "id": 3977,
-    "name": "光子衍生物",
-    "phash": "7d227c1afe1876321f129f018f068b0f0b2d8d2d9d071b0bbb01fb91cb41f96d",
-    "card_type": "standard"
-  },
-  {
-    "id": 3978,
-    "name": "战鹰衍生物",
-    "phash": "4fde2bfe33bf93fcdb12ba366426641c79c53f61373e331fbb0dab0f8307a307",
-    "card_type": "standard"
-  },
-  {
-    "id": 3979,
-    "name": "幻兽机衍生物",
-    "phash": "6812eb04623176c279323923f8025cc6c91bed19fe943833308f40ce60bc06cd",
-    "card_type": "standard"
-  },
-  {
-    "id": 3980,
-    "name": "黑影幻镜鸟衍生物",
-    "phash": "546a986d9820db108e02dd003f033f273d26370d738cb7ccf609d70ae98e250d",
-    "card_type": "standard"
-  },
-  {
-    "id": 3981,
-    "name": "影武者狸衍生物",
-    "phash": "758e379a9fcc6e4d6f23e74a6e0d5f398f598733a7310f991f92cf92de20db00",
-    "card_type": "standard"
-  },
-  {
-    "id": 3982,
-    "name": "幻影衍生物",
-    "phash": "86096b05191a0d820fccc95cc798cbe4cd64cb149bc42d074f4f362b6b9a3d0c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3983,
-    "name": "暗黑灵衍生物",
-    "phash": "5f4a0e8be615e62c192d29373836099eaaac8274c4cc83262b7653b67e567e02",
-    "card_type": "standard"
-  },
-  {
-    "id": 3984,
-    "name": "魂魄衍生物",
-    "phash": "19cd1a44fa74f23075391b53070f5b2d1bb51f52af12e318e308e608eea0cee0",
-    "card_type": "standard"
-  },
-  {
-    "id": 3985,
-    "name": "蒸汽衍生物",
-    "phash": "ffc07fcc3f19df40a71927c336e32ef16c709cfc3c6c19e431c6315cfc5ccc3c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3986,
-    "name": "黑羽－黑羽衍生物",
-    "phash": "b17bba3e7c3a691e93361399731c271d0f9f690dec35be34bfdcdf709f313f1c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3987,
-    "name": "河马衍生物",
-    "phash": "4e49d51a611b487ac86ca8e44de8860e97d398e5809d413e607ec6d587199633",
-    "card_type": "standard"
-  },
-  {
-    "id": 3988,
-    "name": "狱炎机衍生物",
-    "phash": "16c6ee473aa5b3c8f39053025b27592719370b33233b313b311fa31584157566",
-    "card_type": "standard"
-  },
-  {
-    "id": 3989,
-    "name": "同步士衍生物",
-    "phash": "52903c22664c438d6031b865e934331c6519c21e843fa53d5b1f162eac2fc85f",
-    "card_type": "standard"
-  },
-  {
-    "id": 3990,
-    "name": "家臣衍生物",
-    "phash": "cf6e1b6b6762df0ccf164747172247324746a70cad267b023d29356c254eaf6e",
-    "card_type": "standard"
-  },
-  {
-    "id": 3991,
-    "name": "龙之子衍生物",
-    "phash": "594b79253d051b0b493e253f2b47319e358c1d0b32b12dad3dca2e03ea732839",
-    "card_type": "standard"
-  },
-  {
-    "id": 3992,
-    "name": "犬战机衍生物",
-    "phash": "630ef82519ab6798ec831dcf7d5c22a6828e371ce3603cb1e4b1cdc118f3b6e1",
-    "card_type": "standard"
-  },
-  {
-    "id": 3993,
-    "name": "掠地昂衍生物",
-    "phash": "970893d259b630edb17c19369b34b31b1b3b0d9e91b851f3e9b399f37db664b2",
-    "card_type": "standard"
-  },
-  {
-    "id": 3994,
-    "name": "邪眼神衍生物",
-    "phash": "948c9c660ca39521ad3029362d249f889e6d8d25c14c5332b91a9991da479a06",
-    "card_type": "standard"
-  },
-  {
-    "id": 3995,
-    "name": "巨龙衍生物",
-    "phash": "7e007e006f0aef0a3f036f096719d71cc33c2313371333030a0f0f8f4eeddef8",
-    "card_type": "standard"
-  },
-  {
-    "id": 3996,
-    "name": "胧影衍生物",
-    "phash": "447860e4d0a4b2f0ce08cf0cb3206cd94c8998a67ac1c9e8d97891399b349b3c",
-    "card_type": "standard"
-  },
-  {
-    "id": 3997,
-    "name": "黑羊衍生物",
-    "phash": "e8001a009f0c1f1c0f1a633263324728a32053b0679c0dcf9b8339d87dc07ca0",
-    "card_type": "standard"
-  },
-  {
-    "id": 3998,
-    "name": "水晶机巧衍生物",
-    "phash": "c9c46d823987138b8dd70dd6930fb33625921d9f4ad72e4db644ec21866f2627",
-    "card_type": "standard"
-  },
-  {
-    "id": 3999,
-    "name": "古代机械齿轮衍生物",
-    "phash": "9270c2f0c5f1116739662cc666e765472136a13c817c917f41ef637376744bb8",
     "card_type": "standard"
   },
   {
@@ -49824,12 +49218,6 @@
     "card_type": "standard"
   },
   {
-    "id": 12816,
-    "name": "灵魂鸟衍生物",
-    "phash": "cb0adb30651925c936cb3653313b943b6c596dc8cb8c3729ef18cd016e2033f9",
-    "card_type": "standard"
-  },
-  {
     "id": 12817,
     "name": "幻想见习魔导师",
     "phash": "3b432c05a70b5317613a6769d576c17825332727cb5d8f34a73c1f1e370f6d07",
@@ -50898,12 +50286,6 @@
     "card_type": "standard"
   },
   {
-    "id": 12995,
-    "name": "幻煌龙衍生物",
-    "phash": "9133e1918cb981a38bcccb9a57f819cb8b9b9339b1b5b17a514e39af1de3873f",
-    "card_type": "standard"
-  },
-  {
     "id": 12996,
     "name": "破坏龙钢多拉－千兆波",
     "phash": "5d6465d229a999f4136c3b1a192fdbd437d293b5c9993dcb19c7876367167947",
@@ -51009,12 +50391,6 @@
     "id": 13014,
     "name": "生存境界",
     "phash": "181e391f700f7b162f37c633f2b1b3b89d619ddf1df7ccb8ac70c631d598c0c1",
-    "card_type": "standard"
-  },
-  {
-    "id": 13015,
-    "name": "侏罗蛋衍生物",
-    "phash": "d33ad30af328f7287f009d09ee859f35dd38478c0e4e5967c5358b7d59fe10f7",
     "card_type": "standard"
   },
   {
@@ -51642,12 +51018,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13120,
-    "name": "小工具衍生物",
-    "phash": "40b2c082800139432622aa096b19db18a33937437487cf1fe63fda775afbd4cf",
-    "card_type": "standard"
-  },
-  {
     "id": 13121,
     "name": "DDD命运王零・拉普拉斯",
     "phash": "cb269a36b632ef28c22cce0ccc0c451d4d9d339b52917cc37173d314db22360b",
@@ -52137,12 +51507,6 @@
     "id": 13204,
     "name": "二进制女巫",
     "phash": "132710071307d604cc040f6586658706c528b0499e617c60f178f11ce1cc6bd8",
-    "card_type": "standard"
-  },
-  {
-    "id": 13205,
-    "name": "引导鹿衍生物",
-    "phash": "9b88b21c731c6338373bb27bb24c2fc38bdb529b0cdbc9e799e7bc97f86bfe4f",
     "card_type": "standard"
   },
   {
@@ -52692,36 +52056,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13297,
-    "name": "机龙衍生物",
-    "phash": "5b8379e05b165b162f863b341735533653235a176615461b562d4f44c9926d32",
-    "card_type": "standard"
-  },
-  {
-    "id": 13298,
-    "name": "安全衍生物",
-    "phash": "b7133906182098261c263f261f9397b63317e31b4b0f8b2d998d07d6ce18fbc9",
-    "card_type": "standard"
-  },
-  {
-    "id": 13299,
-    "name": "扰乱怪衍生物",
-    "phash": "6e34f324fd212e23b72465236f21d9349533ad09b909cd09321b9913cd93a193",
-    "card_type": "standard"
-  },
-  {
-    "id": 13300,
-    "name": "扰乱怪衍生物",
-    "phash": "f610f3007d226e20771173097b11f991f480f49195198d09d118d81970096789",
-    "card_type": "standard"
-  },
-  {
-    "id": 13301,
-    "name": "仇尸衍生物",
-    "phash": "67a666a67b94eb38e93be963eb627522f908bc08ed786c700e598fd9c924c864",
-    "card_type": "standard"
-  },
-  {
     "id": 13302,
     "name": "V－LAN 多头蛇",
     "phash": "9667e63265da69d36174cb6c9e9699f296b0b331f38077c43311b95aad896ce1",
@@ -52743,12 +52077,6 @@
     "id": 13305,
     "name": "中断反抗军",
     "phash": "1d333be28f910f5789333378337c8d4dc9c3a1c7d69b2b2639ce799a53399433",
-    "card_type": "standard"
-  },
-  {
-    "id": 13306,
-    "name": "V－LAN衍生物",
-    "phash": "9667e63265da69d36174cb6c9e9699f296b0b331f38077c43311b95aad896ce1",
     "card_type": "standard"
   },
   {
@@ -53604,12 +52932,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13452,
-    "name": "廷达三角衍生物",
-    "phash": "f2e6b328a77197ca96849c191209164e6d57ee21a34db30d33935933ed899e45",
-    "card_type": "standard"
-  },
-  {
     "id": 13453,
     "name": "火蛋白头龙",
     "phash": "bd07360f332b9bb49b9a1e1a1f9317b19701c704ad83bd926e8afdcad1b2f688",
@@ -53811,12 +53133,6 @@
     "id": 13487,
     "name": "究极宝玉阵",
     "phash": "f518e518e518c5288d2dcaa48a2d11ca51ce487e68f3e15133333e83d8649b0c",
-    "card_type": "standard"
-  },
-  {
-    "id": 13488,
-    "name": "神龙衍生物",
-    "phash": "99083862590cf15673d25b929f952d254d15cb1c23cd6412945aaa5191d748d6",
     "card_type": "standard"
   },
   {
@@ -54072,12 +53388,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13531,
-    "name": "闪盘衍生物",
-    "phash": "00f390f1cde1eec4e6a8dd8837183c187c083e283ca41e863c61bd6c73ba46dc",
-    "card_type": "standard"
-  },
-  {
     "id": 13532,
     "name": "相扑魂 YOKO－ZUNA",
     "phash": "3fb1bfc13d225f22a732c386618c7c19e7b14742a962a9667b4061623372333a",
@@ -54201,12 +53511,6 @@
     "id": 13552,
     "name": "光子前行者",
     "phash": "1f056f013700b723b7358d24c605568d5ec3ef46ef26bf063b103b039b039f03",
-    "card_type": "standard"
-  },
-  {
-    "id": 13553,
-    "name": "狐衍生物",
-    "phash": "66cba6439d31eb0cdb6607198f3d076f539a46927b12334bb549955d57576de3",
     "card_type": "standard"
   },
   {
@@ -54696,24 +54000,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13635,
-    "name": "数据衍生物",
-    "phash": "ebe4eb647b626e704f705d335c233c1b39cd1d0f4717472f9b0f290ec696c312",
-    "card_type": "standard"
-  },
-  {
-    "id": 13636,
-    "name": "星遗物衍生物",
-    "phash": "bf093f007f017f01df028f033f273f077f18df18ff10ff649b60b7e9cf206772",
-    "card_type": "standard"
-  },
-  {
-    "id": 13637,
-    "name": "电池人衍生物",
-    "phash": "385368cc85cec6c532e4926c34cc3cda3c481369d1d9212c2be54dcbe7969624",
-    "card_type": "standard"
-  },
-  {
     "id": 13638,
     "name": "元素－英雄 固态人",
     "phash": "7ab27cb49d251133351c691a631b0f9a8fcbee4a07cb4c468cc6a39f931d9f31",
@@ -54972,12 +54258,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13681,
-    "name": "闪刀姬衍生物",
-    "phash": "863d1e3efe66e61fdf2feb63dd664cbe2770936069c2ad254432e472e073c3d5",
-    "card_type": "standard"
-  },
-  {
     "id": 13682,
     "name": "恶之魔娘 莉丽斯",
     "phash": "b19c13d386f994d953718766ae4e2e1f5ff2731867778ee78fe49fe2b725bd81",
@@ -55011,12 +54291,6 @@
     "id": 13687,
     "name": "恶之牌组破坏病毒",
     "phash": "f1f471c2496dcb6cd55697d657169616533673327751e5184d8c7b62e9a875e6",
-    "card_type": "standard"
-  },
-  {
-    "id": 13688,
-    "name": "暗影衍生物",
-    "phash": "e012c96433124a024c27154d914d372a5bda49dcac89b9ac1a8646b356f632b6",
     "card_type": "standard"
   },
   {
@@ -55659,24 +54933,6 @@
     "id": 13796,
     "name": "庄家之选",
     "phash": "93394d7bca5bd3327538f338db949b466947350f650f4d1f4e3f0d194cd9e8c8",
-    "card_type": "standard"
-  },
-  {
-    "id": 13797,
-    "name": "拥塞器衍生物",
-    "phash": "121e3a0ff3b2e73226399b4d1d8f07ce12cf1ccd792672663463077b13fb9c9d",
-    "card_type": "standard"
-  },
-  {
-    "id": 13798,
-    "name": "连接衍生物",
-    "phash": "6ec664625d18598e5bea6fcea6cd9666d74ecb2c9c499bb0cbb4b3b0a676a53e",
-    "card_type": "standard"
-  },
-  {
-    "id": 13799,
-    "name": "电脑网衍生物",
-    "phash": "cc5d1f991b6b0cc727d777accd8ae45bf2cfa5e7d533e730869dd18bd243d6a4",
     "card_type": "standard"
   },
   {
@@ -56688,24 +55944,6 @@
     "card_type": "standard"
   },
   {
-    "id": 13968,
-    "name": "暂存衍生物",
-    "phash": "8f11c61ce31cab0d8b998bdcd76037051f883749664c0f63f238729831003980",
-    "card_type": "standard"
-  },
-  {
-    "id": 13969,
-    "name": "铃猫衍生物",
-    "phash": "f03c847308cc18203200626ce16c61b2616620ce611c48319f6303c34018764c",
-    "card_type": "standard"
-  },
-  {
-    "id": 13970,
-    "name": "时脉衍生物",
-    "phash": "f6c39f0717aeeb9cc99299332c638c708c7a44faa692b71e572ac74286612c3b",
-    "card_type": "standard"
-  },
-  {
     "id": 13971,
     "name": "暗钢龙 暗邪金属",
     "phash": "0c9959c973663373996311a1632b232f26410e634e4e63d168fed9ccddac2d8b",
@@ -57150,12 +56388,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14046,
-    "name": "调皮宝贝衍生物",
-    "phash": "62dd337c927c8dfcb5faa0f264ae661865e167e1e233566154332c353bb733ab",
-    "card_type": "standard"
-  },
-  {
     "id": 14047,
     "name": "电子龙次代",
     "phash": "9b2dd78c5f4c3e438f23cd225b275a139b43de4ade499f1865182f417308626c",
@@ -57321,12 +56553,6 @@
     "id": 14076,
     "name": "圣剑导引的未来",
     "phash": "0b9b09ce036c1b3769b8dbec66c10e690e2daf998797369d969dc98d6b1fe778",
-    "card_type": "standard"
-  },
-  {
-    "id": 14077,
-    "name": "圣骑士衍生物",
-    "phash": "cec1c6432767a164c192e0bc8c3b86a9b2c972d3d3628372b7355b654a4cba22",
     "card_type": "standard"
   },
   {
@@ -57810,30 +57036,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14158,
-    "name": "T.G.衍生物",
-    "phash": "48632d233e13788931138763cd326798310e910ad047d37593b81e3e183ec88c",
-    "card_type": "standard"
-  },
-  {
-    "id": 14159,
-    "name": "乌贼汁衍生物",
-    "phash": "6d02db08bb00af0409d3916209389016969a468a448c79a773df733629df989e",
-    "card_type": "standard"
-  },
-  {
-    "id": 14160,
-    "name": "不知火衍生物",
-    "phash": "eb3ae315f3098908ad199d323933c53686352d35cf269f1b9d274e0fc315450d",
-    "card_type": "standard"
-  },
-  {
-    "id": 14161,
-    "name": "淘气仙星衍生物",
-    "phash": "9b2caf2c93357d39d11e832f27094f0dcf0e9f069f06f704f724fb00ab003925",
-    "card_type": "standard"
-  },
-  {
     "id": 14162,
     "name": "码生成者",
     "phash": "d5f9d9715b6b3b193c4f234b2012a486b4c679c67d24ae249e0d267696f186bc",
@@ -57992,12 +57194,6 @@
   {
     "id": 14189,
     "name": "月光小夜曲舞蹈",
-    "phash": "a7ff13fe2dfe61e87928319939cb66c27ee476e608f399f2d970d3707762f91c",
-    "card_type": "standard"
-  },
-  {
-    "id": 14190,
-    "name": "月光衍生物",
     "phash": "a7ff13fe2dfe61e87928319939cb66c27ee476e608f399f2d970d3707762f91c",
     "card_type": "standard"
   },
@@ -58764,12 +57960,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14331,
-    "name": "溢出衍生物",
-    "phash": "362c3a2273208f40de417485658637a97705c9458d088f930f9b7f825a00b608",
-    "card_type": "standard"
-  },
-  {
     "id": 14332,
     "name": "恶魔超越",
     "phash": "3a4b6954635a4d32cd3b2c5bb0452c436c935192c992db4a875e8dddce4deba5",
@@ -58875,12 +58065,6 @@
     "id": 14349,
     "name": "倍倍伤害",
     "phash": "3bc71be71fe61f7c9a399d98d67e92349b2cfa65b224e126698be517290fa941",
-    "card_type": "standard"
-  },
-  {
-    "id": 14350,
-    "name": "决斗龙衍生物",
-    "phash": "1d466c84390c39acf9e468f493360f332619864b4461196dd966d866aac49611",
     "card_type": "standard"
   },
   {
@@ -61500,18 +60684,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14793,
-    "name": "原始生命态衍生物",
-    "phash": "2c31cc10671856a67383cb90d310f20cb219f688750e3313370667067b16df4c",
-    "card_type": "standard"
-  },
-  {
-    "id": 14794,
-    "name": "创王衍生物",
-    "phash": "2ce9684d589c7a86bd26bf493f497a18de10e724f30d790b7a1d383f363d032d",
-    "card_type": "standard"
-  },
-  {
     "id": 14795,
     "name": "天威之龙拳圣",
     "phash": "53f41fb6271aa5d3ccf186e9a6e5ace5c834d2c924716476c772cfaf4b6f4326",
@@ -62070,12 +61242,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14890,
-    "name": "脱壳衍生物",
-    "phash": "7fd87bea2bc6b31b33336b73cdc3b78337c26f867b0dbf0c4f38467873f879bc",
-    "card_type": "standard"
-  },
-  {
     "id": 14891,
     "name": "怪兽特快列车",
     "phash": "18067003f806e864dcf21c7788e4e878f8e854e258937096e0d39a9b319763dc",
@@ -62433,12 +61599,6 @@
     "id": 14950,
     "name": "始原龙",
     "phash": "7731b729964a9234583709b78ac5749799379b678fe5ade7b6e392b2d6e6d276",
-    "card_type": "standard"
-  },
-  {
-    "id": 14951,
-    "name": "天威龙衍生物",
-    "phash": "7ea426f932686bf22b7c9198d9d8b96a71ec91193035cc6ccc66726e8b49cd61",
     "card_type": "standard"
   },
   {
@@ -63132,18 +62292,6 @@
     "card_type": "standard"
   },
   {
-    "id": 15067,
-    "name": "＠伊格尼斯者衍生物",
-    "phash": "1bcb33c60e4d1827612693344b358952b27b373ab2ea908cb32c073709a70c77",
-    "card_type": "standard"
-  },
-  {
-    "id": 15068,
-    "name": "咒眼的眷属衍生物",
-    "phash": "26b05b5a590c538e0b98944c9426b41cba199b4a95c30ee306ec83e901f46170",
-    "card_type": "standard"
-  },
-  {
     "id": 15070,
     "name": "灾害恶魔",
     "phash": "962c9425e480ec823e4369897174d374d1ccb0f2426d436589c8cd985aa842bc",
@@ -63633,12 +62781,6 @@
     "id": 15182,
     "name": "机甲部队・金属粉碎爪",
     "phash": "a9de324fab199379534edad09bb1f33d97edebd98cb3190b711e6706652d515d",
-    "card_type": "standard"
-  },
-  {
-    "id": 15183,
-    "name": "疾行机人衍生物",
-    "phash": "cb9e522ed42cc536de362b8a3345dbe63b131c825621f6f1db90cd41dd083d50",
     "card_type": "standard"
   },
   {
@@ -65208,12 +64350,6 @@
     "card_type": "standard"
   },
   {
-    "id": 15560,
-    "name": "双天魂衍生物",
-    "phash": "4f0f73365b6c271473a84b31e375f373e7098335c32fca2dd78c8d0f0f0dcfcd",
-    "card_type": "standard"
-  },
-  {
     "id": 15563,
     "name": "妖龙 摩诃摩",
     "phash": "314f318fa4d3e5d8eb7ecf1a93d6b5460c83bcc3ac158c4ca3e0d6604e606360",
@@ -65313,12 +64449,6 @@
     "id": 15579,
     "name": "对峙的宿命",
     "phash": "cfd64b320d29ccf2e9d627c1354437c18e9cb4cc73a151b4248b04cd8ce9a6a4",
-    "card_type": "standard"
-  },
-  {
-    "id": 15580,
-    "name": "短吻鳄衍生物",
-    "phash": "b929f1223f0e8f39af7066c653e659e630b6c6f45839f00c5722cf2dc3264306",
     "card_type": "standard"
   },
   {
@@ -66084,12 +65214,6 @@
     "card_type": "standard"
   },
   {
-    "id": 15772,
-    "name": "战华之龙兵衍生物",
-    "phash": "1d2d1b34e920e929e9206d88cd90a191e359b19a359879c16b88e904c894dc24",
-    "card_type": "standard"
-  },
-  {
     "id": 15773,
     "name": "被检体突异变种GB－88",
     "phash": "99225b2295249c04b94c5e49df50f728ee29db44e714a61c0c4ead588dd5a4dd",
@@ -66231,12 +65355,6 @@
     "id": 15842,
     "name": "预见者 卓尔加",
     "phash": "5f57b297938e4cbbcc798e3ac73ef134dac86a58b3984cb0a738d7306f1e3a27",
-    "card_type": "standard"
-  },
-  {
-    "id": 15843,
-    "name": "冰结界衍生物",
-    "phash": "2063360166106221234a074bc54ce3240a2387370523335fc3050b2b833331f3",
     "card_type": "standard"
   },
   {
@@ -66543,12 +65661,6 @@
     "id": 15894,
     "name": "圣蔓的交配",
     "phash": "2347c307c78386138e930d059b059d06b60641220f3f074f9103a78f971fdf4e",
-    "card_type": "standard"
-  },
-  {
-    "id": 15895,
-    "name": "特勒斯之羽衍生物",
-    "phash": "5d0bcf5dc50c6968cb2c42bb631225586b394f3a4b7a4d354d2fdf18cf106fd2",
     "card_type": "standard"
   },
   {
@@ -67140,12 +66252,6 @@
     "card_type": "standard"
   },
   {
-    "id": 16042,
-    "name": "落魂衍生物",
-    "phash": "672292438186300c985ca9ce69c4d924399531171a17ee27ee33bd19391c1b06",
-    "card_type": "standard"
-  },
-  {
     "id": 16046,
     "name": "代理马",
     "phash": "9e7323b1e49c56f26363ca698b918fb586bf61db45cb6a69cc66bc36deb4ceb4",
@@ -67407,12 +66513,6 @@
     "id": 16109,
     "name": "北斗天熊・五倍线充能",
     "phash": "7c2ebc3a6e2bc802ea098425c81dc959721492552f534783c593079d280f196b",
-    "card_type": "standard"
-  },
-  {
-    "id": 16110,
-    "name": "溟界衍生物",
-    "phash": "7cc03c019f13dfc06b824b44db4a39c56b63a312d98cd1a485150f0631c3a71c",
     "card_type": "standard"
   },
   {
@@ -67917,12 +67017,6 @@
     "id": 16269,
     "name": "谦虚之瓶",
     "phash": "e7c1068fdb2cab28b332b712f31093361716b71267112f8bdb44db04f900fd00",
-    "card_type": "standard"
-  },
-  {
-    "id": 16270,
-    "name": "星尘衍生物",
-    "phash": "07cc4771c7648fa6c346d0cd69996d331d233fcbbd91bd84bd1b8599d6305f32",
     "card_type": "standard"
   },
   {
@@ -68433,12 +67527,6 @@
     "id": 16438,
     "name": "机块转换",
     "phash": "f8cda58195cf92638eb5e5f1aec99fc50be13b6bb97133cd97c585379927eba2",
-    "card_type": "standard"
-  },
-  {
-    "id": 16464,
-    "name": "假面衍生物",
-    "phash": "e8f28d14a314f399b8eb9cc38e032b337a136a66ef64edc9bd863a26386ca4ed",
     "card_type": "standard"
   },
   {
@@ -69030,12 +68118,6 @@
     "card_type": "standard"
   },
   {
-    "id": 16567,
-    "name": "相剑衍生物",
-    "phash": "6244b1f1923dcc1a2d356729e749a3c3cc02e42fe419cb5b995ba99f3037b051",
-    "card_type": "standard"
-  },
-  {
     "id": 16619,
     "name": "圣精灵－圣爆裂疾风弹",
     "phash": "6d446fc67b0a1d4b8fcbc786c39ac18924cd8d4cbb04520634120c1b0812c086",
@@ -69201,12 +68283,6 @@
     "id": 16655,
     "name": "撕裂的黑暗",
     "phash": "3e0c3e80b7c3ae098e059dc19d84d218395315669cf38bd6cfc2c14ac06549a2",
-    "card_type": "standard"
-  },
-  {
-    "id": 16656,
-    "name": "骑甲虫衍生物",
-    "phash": "df881ba8cb216718eff3613dc279939d35de3c873893e090230c66f841ee52ce",
     "card_type": "standard"
   },
   {
@@ -69429,12 +68505,6 @@
     "id": 16759,
     "name": "回生气息",
     "phash": "c38660076163096743c74766cccc0e99250dc92064787478707c7c727a707304",
-    "card_type": "standard"
-  },
-  {
-    "id": 16760,
-    "name": "勇者衍生物",
-    "phash": "dfab7e3adc30f4b2ce62ce66ca86ea9327f7b363aae6b6366326c966d9944b06",
     "card_type": "standard"
   },
   {
@@ -70002,18 +69072,6 @@
     "card_type": "standard"
   },
   {
-    "id": 16948,
-    "name": "后继者衍生物",
-    "phash": "8e8ce364b36531c529a9dcf04cd60c333623a71cc31d093964176816181a3855",
-    "card_type": "standard"
-  },
-  {
-    "id": 16949,
-    "name": "恐啡肽骇龙衍生物",
-    "phash": "3548842f281e191a483c95719531b21154b19f31b14e9b589bd91399525a5696",
-    "card_type": "standard"
-  },
-  {
     "id": 16952,
     "name": "光的继承",
     "phash": "270b481db314eb08f2307221b310d510d332af02e7164f13cc93fc01bf028696",
@@ -70245,12 +69303,6 @@
     "id": 17070,
     "name": "神炎龙 卢绯里昂",
     "phash": "2ba9916db9666c4e2c658c61983191389157636f022f06958447986ed531e250",
-    "card_type": "standard"
-  },
-  {
-    "id": 17071,
-    "name": "冰剑衍生物",
-    "phash": "58345915581b3365c6448d4c8c48dcdad6589ee8765afc6831792717874792df",
     "card_type": "standard"
   },
   {
@@ -70785,18 +69837,6 @@
     "id": 17191,
     "name": "炫亮尾迹",
     "phash": "c21860b550b650b6744fe5c062d838701e2c0f883fe0fcf1d843498e46a609f6",
-    "card_type": "standard"
-  },
-  {
-    "id": 17192,
-    "name": "异睡貘衍生物",
-    "phash": "3e633d303f1a1f1b4f3e4e1e441e4d1e4f184e1c1e8c3c204b60cb30c448d310",
-    "card_type": "standard"
-  },
-  {
-    "id": 17193,
-    "name": "闹鬼衍生物",
-    "phash": "f31a7318eb183a599a19a31c0e4d1f16373c3f22071caf1cab344f4957cbd9a4",
     "card_type": "standard"
   },
   {
@@ -71361,12 +70401,6 @@
     "id": 17400,
     "name": "书灵师・阻止",
     "phash": "2dc14d025e921e6d1edcce1c828d069b96863aa5448687a6370b9939b771e6f9",
-    "card_type": "standard"
-  },
-  {
-    "id": 17401,
-    "name": "烈火衍生物",
-    "phash": "6d2c662c66de67cec3a21bb693c611c7f1a56571cd189c2199619941b9651365",
     "card_type": "standard"
   },
   {
@@ -72246,18 +71280,6 @@
     "card_type": "standard"
   },
   {
-    "id": 17663,
-    "name": "小工具箱衍生物",
-    "phash": "3cc93e8926c967950bd9c694e7d07b73f73073309b020b620d524d2927233382",
-    "card_type": "standard"
-  },
-  {
-    "id": 17664,
-    "name": "G魔像衍生物",
-    "phash": "3686c9f8617199658c8ba4cba4eaa4eba7ed8dae4a6e086f076be5610b301a28",
-    "card_type": "standard"
-  },
-  {
     "id": 17725,
     "name": "贤瑞官卡尔丹",
     "phash": "5b3c561d671ce71c630c33241383a3a392e33153b34a25cb63ca63d863d46694",
@@ -72321,12 +71343,6 @@
     "id": 17735,
     "name": "心之桥梁",
     "phash": "7608696ae51b35b56c4c8c1ccc94ce87cc028c521cef530d1a0f3b07b62e2e67",
-    "card_type": "standard"
-  },
-  {
-    "id": 17738,
-    "name": "宝玉兽衍生物",
-    "phash": "6c7aed634f33cd38f938bb1a938693c6271b37077f4f774077619726dd0e394b",
     "card_type": "standard"
   },
   {
@@ -72894,27 +71910,9 @@
     "card_type": "standard"
   },
   {
-    "id": 17836,
-    "name": "幻耀衍生物",
-    "phash": "242f238fe18cf089fc1a3c33b5347dac1f2bcf197da5ab92239b278b07a3ad21",
-    "card_type": "standard"
-  },
-  {
-    "id": 17837,
-    "name": "阴魂怒吼鲑衍生物",
-    "phash": "cd89c7cc773a3b2e9b4c1f650d634f7063729918599ccd64c5b3e3dc3233ecc8",
-    "card_type": "standard"
-  },
-  {
     "id": 17915,
     "name": "水月的冰长石",
     "phash": "f7311d063d0e691e037a593a7a32227be46bccec4cc30ccb0c1a4d1b110b9b24",
-    "card_type": "standard"
-  },
-  {
-    "id": 17916,
-    "name": "龙衍生物",
-    "phash": "29526732d370d1d470d178999891ca96b9958685e289b3a993849bb92d352f98",
     "card_type": "standard"
   },
   {
@@ -73764,24 +72762,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18229,
-    "name": "黑兽衍生物",
-    "phash": "1a8fe316616d7051b083b49d9cb51c2c184d99e7a1c7838993c9337c87380eec",
-    "card_type": "standard"
-  },
-  {
-    "id": 18230,
-    "name": "白兽衍生物",
-    "phash": "1a8fe316616d7051b083b49d9cb51c2c184d99e7a1c7838993c9337c87380eec",
-    "card_type": "standard"
-  },
-  {
-    "id": 18231,
-    "name": "海造贼衍生物",
-    "phash": "50865833488b4cf199f299fa98b2b8c229dbbc93a82d31c921dac0fa84c80040",
-    "card_type": "standard"
-  },
-  {
     "id": 18308,
     "name": "普提卡之虫惑魔",
     "phash": "6960e223d21a7d113de12e864eacd7ca3f421b6273a26352d3e80ea40cbba19c",
@@ -74046,12 +73026,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18445,
-    "name": "宝贝螳螂衍生物",
-    "phash": "18661e49e2097b26690e444a705628960c9b349964ca596c0aa306838c4bc543",
-    "card_type": "standard"
-  },
-  {
     "id": 18447,
     "name": "神羊树巴洛美特",
     "phash": "9218b742ff4837453727cd27a56383c6532607248733a7ed9d660d3b9b073b0c",
@@ -74139,12 +73113,6 @@
     "id": 18461,
     "name": "黄金荣耀－启动引擎！",
     "phash": "f9202d4b031fe96fec496e4bab890b184b2439237d2c7130d9c29a8094f18f09",
-    "card_type": "standard"
-  },
-  {
-    "id": 18462,
-    "name": "硝化衍生物",
-    "phash": "6c81380371ecf3c8f614b61c73194213927fd6cd189e907638cd789132830f0b",
     "card_type": "standard"
   },
   {
@@ -74628,18 +73596,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18544,
-    "name": "冰翡衍生物",
-    "phash": "2965336d932c61ba71babb9827982d9bc85a3869996cda6d47396936187925bc",
-    "card_type": "standard"
-  },
-  {
-    "id": 18545,
-    "name": "百檎衍生物",
-    "phash": "65125f08ef1ac331492671eeb16e50f8a8d8b8d078e0f861b4f4f0f0f478dd28",
-    "card_type": "standard"
-  },
-  {
     "id": 18648,
     "name": "一千六百七十七万工房",
     "phash": "d9ce4b4a6369eb3d3154795667c62ed38854852d039f469c507a491e69dcbb1c",
@@ -74931,12 +73887,6 @@
     "id": 18750,
     "name": "Recette de Spécialité～主厨的看家食谱～",
     "phash": "938f939963b807871c976426ddb8f129652c5d63c7c39594f91017b00fe60ffc",
-    "card_type": "standard"
-  },
-  {
-    "id": 18751,
-    "name": "饿魔新飨衍生物",
-    "phash": "1e091f031f0f8f0d8f0d8f0d9f871a9793d899620d63279b6339cb6409f224fd",
     "card_type": "standard"
   },
   {
@@ -75432,12 +74382,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18869,
-    "name": "神碑衍生物",
-    "phash": "cd67dee757cf47e6c6a647e723971c9650aef06651565a475246195b89791358",
-    "card_type": "standard"
-  },
-  {
     "id": 18898,
     "name": "杀手马铃薯",
     "phash": "b1c0f141f347bb0b6931a525760c7f2c4f338f133e057e087d0ced09d3096f06",
@@ -75570,12 +74514,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18929,
-    "name": "炸弹衍生物",
-    "phash": "dd04f762d940fc40bb30fd9479801d239e4e474d6f2b6d894f8d9d467f43fe90",
-    "card_type": "standard"
-  },
-  {
     "id": 19010,
     "name": "蒲公英白狮",
     "phash": "9d465e1497888389331b134be73224224d644931bb49d778bf9b0fda076fe746",
@@ -75585,12 +74523,6 @@
     "id": 19011,
     "name": "闪刀姬－卡梅莉娅",
     "phash": "8c439d53a9b3d1869e8d122f9481b0983429322bca25686d4c2ec9a4f698a610",
-    "card_type": "standard"
-  },
-  {
-    "id": 19013,
-    "name": "白绵毛衍生物",
-    "phash": "9d465e1497888389331b134be73224224d644931bb49d778bf9b0fda076fe746",
     "card_type": "standard"
   },
   {
@@ -76410,18 +75342,6 @@
     "card_type": "standard"
   },
   {
-    "id": 19234,
-    "name": "零嘴衍生物",
-    "phash": "eed46838969eee94eac8f3c85916c1d4c9e9d4ccec4cccd44cc56a8a4319350d",
-    "card_type": "standard"
-  },
-  {
-    "id": 19235,
-    "name": "逃羊衍生物",
-    "phash": "322e205c1bd8775cb39875b00ba68b2894891ccc18c432a520a939db39d30fb3",
-    "card_type": "standard"
-  },
-  {
     "id": 19272,
     "name": "废品电源龙",
     "phash": "fd303a868f0527090f4d8c4dc8da938e376d12db3497c4d492c41c23f576c772",
@@ -77232,12 +76152,6 @@
     "card_type": "standard"
   },
   {
-    "id": 19536,
-    "name": "灯衍生物",
-    "phash": "ff3f7b1ce7d3cfe38fe76c6f1c2b7920cd89e399e709f305f2c1bce3cc41f260",
-    "card_type": "standard"
-  },
-  {
     "id": 19542,
     "name": "征霸龙－烈焰",
     "phash": "5f6a5f660e9629e1e029d214db1c0b2baf13978d572c71256539619933111617",
@@ -77529,12 +76443,6 @@
     "id": 19753,
     "name": "闪刀姬－阿萨蕾娅・节制",
     "phash": "7538630d31153507a7a723e7a3a9bb9194c531b333a6662fcb39993369234b28",
-    "card_type": "standard"
-  },
-  {
-    "id": 19754,
-    "name": "机械衍生物",
-    "phash": "db08ff80f740de307b16db02171327174f025b05ab65fb24b9063c037e00ef24",
     "card_type": "standard"
   },
   {
@@ -78114,18 +77022,6 @@
     "card_type": "standard"
   },
   {
-    "id": 19922,
-    "name": "黄金荣耀衍生物",
-    "phash": "b3dcef8e26a4716c608cf41a317070639b6c03d027d807980f743bf472f8a6f1",
-    "card_type": "standard"
-  },
-  {
-    "id": 19923,
-    "name": "百夫骑衍生物",
-    "phash": "5b317718c71d471d269b2ceba2bae798429dd7644b1b431b671b023b99c60c8e",
-    "card_type": "standard"
-  },
-  {
     "id": 19932,
     "name": "闭月天女 南娜",
     "phash": "3327dbecf372736cf34c9942c9c0edd075c47473c9f265b4643965b335d91927",
@@ -78315,12 +77211,6 @@
     "id": 20072,
     "name": "无境的灰灭",
     "phash": "ca54dc38bc04b3e2af423f23b3b2d9b0c430f6386f1c812f992b99c61b617b84",
-    "card_type": "standard"
-  },
-  {
-    "id": 20073,
-    "name": "黄铁衍生物",
-    "phash": "f751bd2119e565b2399a1a9a469b268f26d63273d234436c91790b4f87cdcdde",
     "card_type": "standard"
   },
   {
@@ -78816,18 +77706,6 @@
     "card_type": "standard"
   },
   {
-    "id": 20261,
-    "name": "麻痹衍生物",
-    "phash": "f88c78c299c67964af389928a32c0b179c1e2b1e7134a569333b7f23d723f332",
-    "card_type": "standard"
-  },
-  {
-    "id": 20262,
-    "name": "魔镌衍生物",
-    "phash": "1c8759961d1e584461446b1633156712c732971c9f4ad7306f323f4b1f1ddf34",
-    "card_type": "standard"
-  },
-  {
     "id": 20263,
     "name": "地灵使 奥丝",
     "phash": "26c3644ac82e99e69ad0f4634c666564b1dd49e699b8ad9d29f979ed918d7d18",
@@ -79179,12 +78057,6 @@
     "id": 20416,
     "name": "魅惑之舞",
     "phash": "ff3ff73fef2fa31ff11ff53e8c3ef91e73cf797afb0c9c0dcbdaffc07f701f18",
-    "card_type": "standard"
-  },
-  {
-    "id": 20417,
-    "name": "多普勒衍生物",
-    "phash": "9e2c9a4e10cf08df347b30f920f5c077906d04b391e7917f2018c68cc6e4cf60",
     "card_type": "standard"
   },
   {
@@ -79827,12 +78699,6 @@
     "id": 20557,
     "name": "骄傲与灵魂之究极龙",
     "phash": "070f3313233b268bb20ada887a205a24d686069e969e2c4e1fc6439e4d88fcc1",
-    "card_type": "standard"
-  },
-  {
-    "id": 20566,
-    "name": "共斗衍生物",
-    "phash": "6c056c157916d34967175b4a854ab2b6063e0c3e39cf63f1483009649bda6b6c",
     "card_type": "standard"
   },
   {
@@ -80688,12 +79554,6 @@
     "card_type": "standard"
   },
   {
-    "id": 20819,
-    "name": "三角洲衍生物",
-    "phash": "66594d5b5993311a4a2ba621e621492bad62662d228d674a374bb70637194e09",
-    "card_type": "standard"
-  },
-  {
     "id": 20835,
     "name": "玲珑龙 昆茨艾德",
     "phash": "df0cdb4ddd89de29932d934c6d9472053333331b73494b7ad333471f0f0f7f01",
@@ -81093,12 +79953,6 @@
     "id": 21075,
     "name": "圣魔 审判之雷",
     "phash": "af62465247684528cf608ac32c443ca0b6b18cc85ce41676038ea1cfe9e578c9",
-    "card_type": "standard"
-  },
-  {
-    "id": 21077,
-    "name": "冰柱衍生物",
-    "phash": "617d41a56fca4b4a4b82459355d20c6f88a70c9e396e13ca13a5148bc7a4cb65",
     "card_type": "standard"
   },
   {
@@ -82698,12 +81552,6 @@
     "card_type": "standard"
   },
   {
-    "id": 21640,
-    "name": "供品的祭品衍生物",
-    "phash": "7cc074d07c926c8b6c986d726d62b930b930986438143304580ccc2873203324",
-    "card_type": "standard"
-  },
-  {
     "id": 21728,
     "name": "黑魔术之秘仪",
     "phash": "d262662d938a918ee74c631a050d134d231267322b371f27253f8f315d347636",
@@ -84126,12 +82974,6 @@
     "card_type": "standard"
   },
   {
-    "id": 22183,
-    "name": "堕天使衍生物",
-    "phash": "7e043c833ca730abb849c479a07492e143c6678d459d43bc63fc68cc647a637a",
-    "card_type": "standard"
-  },
-  {
     "id": 22184,
     "name": "寻宝豹",
     "phash": "9e333156695399493959a94bd7461b0e3a0ddd0c9906bb13d31293129312b33a",
@@ -84336,12 +83178,6 @@
     "card_type": "standard"
   },
   {
-    "id": 22309,
-    "name": "武装转生衍生物",
-    "phash": "6b6dcb349616d78c2f2b0d276b1defb4db54a70d470d4f6d6fc967cb6f836e0e",
-    "card_type": "standard"
-  },
-  {
     "id": 22310,
     "name": "废品大师",
     "phash": "c924dd64fcd27a9269362d66e46cb4cdb6ddb299333993da1a036d02de02ce12",
@@ -84417,12 +83253,6 @@
     "id": 22322,
     "name": "雷格鲁斯之箭",
     "phash": "34220318033c0978097023cc684ec006900102c7226345ab82810ac314c7398c",
-    "card_type": "standard"
-  },
-  {
-    "id": 22323,
-    "name": "惊喜衍生物",
-    "phash": "c331e308333f1df19df28964edc0f5b0f520f5703763c751e6d236f38ef18759",
     "card_type": "standard"
   },
   {
@@ -85092,12 +83922,6 @@
     "card_type": "standard"
   },
   {
-    "id": 22590,
-    "name": "时刻表衍生物",
-    "phash": "26a2136cc9c82d4b9469a46d6466cd3399387216c51d33351fb41cc7876db164",
-    "card_type": "standard"
-  },
-  {
     "id": 22593,
     "name": "奇迹除外士",
     "phash": "9f0b2f2731a7339d892dd1169dd4baa64a29ce388cd39b9d52a7232323653389",
@@ -85344,18 +84168,6 @@
     "card_type": "standard"
   },
   {
-    "id": 22744,
-    "name": "人工生命体衍生物",
-    "phash": "7af0bce19ec71f8f4b144b33494721569196db0da319b39d93c69be6c9c16dc9",
-    "card_type": "standard"
-  },
-  {
-    "id": 22745,
-    "name": "暗之神衍生物",
-    "phash": "4e7a492a9c3eaa996cd5acad8eb4f6d1b791b75ede50ddec7c57385b35763d69",
-    "card_type": "standard"
-  },
-  {
     "id": 22746,
     "name": "I：P百变莱娜",
     "phash": "564dd11889d99049994239633339f524e4c6c24c836a869b349be55199753195",
@@ -85599,12 +84411,6 @@
     "id": 22938,
     "name": "反GMX最终验证",
     "phash": "c54e05470792672ca96586249a3c4989cc25c7e263c963e2f77276714c6cd62e",
-    "card_type": "standard"
-  },
-  {
-    "id": 22939,
-    "name": "铁渣衍生物",
-    "phash": "ef58f7416706731a5b0c9f133d137b116f18d718b71d2f656661c74dd608cd8b",
     "card_type": "standard"
   },
   {
@@ -86088,18 +84894,6 @@
     "card_type": "standard"
   },
   {
-    "id": 23030,
-    "name": "机兽衍生物",
-    "phash": "c504d3069686dd63c9c8d4ca94ce99de8ccd0e9964524cd3b0f3a379931f9329",
-    "card_type": "standard"
-  },
-  {
-    "id": 23031,
-    "name": "极花之大耀圣衍生物",
-    "phash": "4b0317002f182f0c1f0c5e0c6f186f156ed91b1b59bac4eaa659931e195a929e",
-    "card_type": "standard"
-  },
-  {
     "id": 23033,
     "name": "黑色混元之魔术师 黑暗混沌",
     "phash": "1b4e335e96de5a9ecc37ac21792bb0bca9ecab9c553ce59a8c43986333d367f3",
@@ -86276,12 +85070,6 @@
   {
     "id": 23303,
     "name": "冒名者替换",
-    "phash": "1c3e3c60b8c478dc38b69aa2fa60e633c624e64c32d3a39bc64d336d3d6f0a0c",
-    "card_type": "standard"
-  },
-  {
-    "id": 23314,
-    "name": "冒名者衍生物",
     "phash": "1c3e3c60b8c478dc38b69aa2fa60e633c624e64c32d3a39bc64d336d3d6f0a0c",
     "card_type": "standard"
   },
