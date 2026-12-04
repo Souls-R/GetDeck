@@ -3403,7 +3403,7 @@
   },
   {
     "id": 4398,
-    "name": "钢铁・魔鬼佐亚",
+    "name": "钢铁・戴比鲁佐亚",
     "phash": "2e4c9b0db907f8129c8ccd89b128b769dad0ca981483b7c3ad632f32ad99d6d9",
     "card_type": "standard"
   },
@@ -85194,9 +85194,39 @@
     "card_type": "standard"
   },
   {
+    "id": 22706,
+    "name": "电子界代码魔术师",
+    "phash": "bcf61d634f339c97aecda6cd850f078faecdcc68d636d1195c2ebe76a2948fc4",
+    "card_type": "standard"
+  },
+  {
+    "id": 22707,
+    "name": "电子界契约女巫",
+    "phash": "5d04350871193b332c2349619a338bb32690e6c83d7c1f2c0f992f6be7038dc5",
+    "card_type": "standard"
+  },
+  {
     "id": 22710,
     "name": "虹之桥",
     "phash": "76013b8138332926772e1ace5cced3dc719c759cae3ce83f586e74af9937997c",
+    "card_type": "standard"
+  },
+  {
+    "id": 22711,
+    "name": "Sin 力量",
+    "phash": "439303c323738f79ad1c8d1d138f139707171f0e6d6754a13023304300df40f6",
+    "card_type": "standard"
+  },
+  {
+    "id": 22712,
+    "name": "Sin 范式转变",
+    "phash": "3b4236072eaa7d26a6a6cfa39987298d651b46662adf0d572d2f992de7741ff4",
+    "card_type": "standard"
+  },
+  {
+    "id": 22713,
+    "name": "强袭黑羽－丛云之草薙",
+    "phash": "4b73c361d273b1719862994c6016336209cf824ee35c6339a533f560d969cec9",
     "card_type": "standard"
   },
   {
@@ -85266,15 +85296,63 @@
     "card_type": "standard"
   },
   {
+    "id": 22734,
+    "name": "巨匠造物主 EMA",
+    "phash": "7af0bce19ec71f8f4b144b33494721569196db0da319b39d93c69be6c9c16dc9",
+    "card_type": "standard"
+  },
+  {
+    "id": 22735,
+    "name": "暗之神",
+    "phash": "4e7a492a9c3eaa996cd5acad8eb4f6d1b791b75ede50ddec7c57385b35763d69",
+    "card_type": "standard"
+  },
+  {
     "id": 22736,
     "name": "神鸣",
     "phash": "92ec26e962bda71c270f75b39db3c9996318852dc73666126d1727c365892435",
     "card_type": "standard"
   },
   {
+    "id": 22737,
+    "name": "黑暗协调 灾祸恶棍",
+    "phash": "88fc9878315b6b36c98815ba5072da9286b4861f1436112e702b7868c0dc80e4",
+    "card_type": "standard"
+  },
+  {
+    "id": 22738,
+    "name": "黑暗协调 梦魇之手",
+    "phash": "34c965636a3268f09aa9b4f10c65d898619970c9c6f831b14cd9d6f4f2e4e386",
+    "card_type": "standard"
+  },
+  {
+    "id": 22739,
+    "name": "加特林食人魔",
+    "phash": "336b36fbafc99be71cb1b1b071f4635ecdcd94591453440dcccd67db73d76984",
+    "card_type": "standard"
+  },
+  {
+    "id": 22740,
+    "name": "无限狱死亡枪手",
+    "phash": "3807371f363c023593f180f9897e412661cd607d517d4952a8e2b8c4999c8c84",
+    "card_type": "standard"
+  },
+  {
     "id": 22743,
     "name": "完美智能・海德拉驱动龙",
     "phash": "c951ce695f2c572a6c0b612de31c677c0372e672dbe2cba58f6197618a73f923",
+    "card_type": "standard"
+  },
+  {
+    "id": 22744,
+    "name": "人工生命体衍生物",
+    "phash": "7af0bce19ec71f8f4b144b33494721569196db0da319b39d93c69be6c9c16dc9",
+    "card_type": "standard"
+  },
+  {
+    "id": 22745,
+    "name": "暗之神衍生物",
+    "phash": "4e7a492a9c3eaa996cd5acad8eb4f6d1b791b75ede50ddec7c57385b35763d69",
     "card_type": "standard"
   },
   {
@@ -85368,6 +85446,12 @@
     "card_type": "standard"
   },
   {
+    "id": 22809,
+    "name": "防火墙龙・奇点",
+    "phash": "b74cc70c8b0b8f07ce8eecdce4583355b0a733ea4bb34df3c793b227692ced34",
+    "card_type": "standard"
+  },
+  {
     "id": 22811,
     "name": "冰剑龙 镜翠幻种",
     "phash": "8316a51c29924bcf2f63b9619945ce696a84ba8d36491ce54dcd57195033d1f2",
@@ -85422,6 +85506,12 @@
     "card_type": "standard"
   },
   {
+    "id": 22923,
+    "name": "游戏自游机GG",
+    "phash": "6547cc0e6c1a3963baca0acb09ef1b6f4f6b2d630be61646744474b27fc67ac6",
+    "card_type": "standard"
+  },
+  {
     "id": 22924,
     "name": "蜃欺龙",
     "phash": "60694ce69cec2c25e6d8c7d895c727ab67b0cb989bd996a996d192f346ed0a6d",
@@ -85443,6 +85533,18 @@
     "id": 22927,
     "name": "指环精灵 吉尼娅",
     "phash": "19331917c60dc3554379e064e1a261b3097394e5cbd97372791b39273f0f7f06",
+    "card_type": "standard"
+  },
+  {
+    "id": 22928,
+    "name": "质检机",
+    "phash": "ef58f7416706731a5b0c9f133d137b116f18d718b71d2f656661c74dd608cd8b",
+    "card_type": "standard"
+  },
+  {
+    "id": 22929,
+    "name": "锈铁猛犸",
+    "phash": "797c3f7c9f391b19db69b33180319238e308c00e470cc31dc403c80ec90ac983",
     "card_type": "standard"
   },
   {
@@ -85500,27 +85602,33 @@
     "card_type": "standard"
   },
   {
+    "id": 22939,
+    "name": "铁渣衍生物",
+    "phash": "ef58f7416706731a5b0c9f133d137b116f18d718b71d2f656661c74dd608cd8b",
+    "card_type": "standard"
+  },
+  {
     "id": 22950,
     "name": "超魔剑士 黑暗混沌",
-    "phash": "4d9c43eb877dc21ca426a173a7190b598d890d9965173627cf2063135b079b24",
+    "phash": "4d9c43eb877dc21ca426a173a7190b598d894d9965173627cf2063135b079b24",
     "card_type": "standard"
   },
   {
     "id": 22951,
     "name": "混沌之魔王－骷髅恶魔",
-    "phash": "e3f17bc36b8676836bcbe3cbe383e385f2f072725236951ec983384f6c659643",
+    "phash": "e3f17bc36b8677836bcbe3cbe383e385f2f072725236951ec983384f6c659643",
     "card_type": "standard"
   },
   {
     "id": 22952,
     "name": "精灵圣贤者",
-    "phash": "f946e116f03291b02138a0b08199c3c9ce4d9b637bb07298334954864eb3b618",
+    "phash": "f946e116f03299302138a0b08199c3c9ce4d9b637bb07298334954864eb3b618",
     "card_type": "standard"
   },
   {
     "id": 22953,
     "name": "咕里佛",
-    "phash": "e9016f11172f8d6b653ed5b4d355cb4d6aab76baf6d8cd4cdd6cef6cab0eeb74",
+    "phash": "e9016f11172f8d6b653ed5b4d3554b4d6aab76baf6d8cd4cdd6cef6cab0eeb74",
     "card_type": "standard"
   },
   {
@@ -85622,7 +85730,7 @@
   {
     "id": 22970,
     "name": "梅尔菲・拉比好朋友",
-    "phash": "606d98ec689c681c48de26fab479d0a4738c31f28cb40e7a26d9251d192736e3",
+    "phash": "606d98ec689c681c48de26fab479d0a4738c31d28cf4067a26d9259d192736e3",
     "card_type": "standard"
   },
   {
@@ -85658,13 +85766,13 @@
   {
     "id": 22976,
     "name": "黑色混元之魔术师 黑暗混沌",
-    "phash": "662ad229b423242739a793a7b389639be6be650e53a693f1a7794b798dfcc7fc",
+    "phash": "6622d229b423242739a793a7b389639be6be650e53a693f1a7794b798dfcc7fc",
     "card_type": "standard"
   },
   {
     "id": 22977,
     "name": "光与暗的战士 混沌士兵",
-    "phash": "d1d3127348628e956c37450dc60d0097893387d60e720c37818b030d4130c132",
+    "phash": "d1d31273c8628e956c37450dc60d0097893387d60e720c37818b030d4130c132",
     "card_type": "standard"
   },
   {
@@ -85700,7 +85808,7 @@
   {
     "id": 22983,
     "name": "怦然期待的梅尔菲们",
-    "phash": "9584122eb6c926c76a4664521ca30bb5867c66385d9cda863a671566217221fc",
+    "phash": "95a4122eb6c926c76a4664521ca30bb5867c66385d9cfa863a671564217221fc",
     "card_type": "standard"
   },
   {
@@ -85766,7 +85874,7 @@
   {
     "id": 22994,
     "name": "混沌魔术箱",
-    "phash": "e761a333dd324939630f211d11cd23e5c63c95766d2e4cd6ca8cd29d35da6ade",
+    "phash": "e761a332dd304939630f211d118d23e5c63c95766d2e4cd6ca8cd29d35da6ade",
     "card_type": "standard"
   },
   {
@@ -85850,7 +85958,7 @@
   {
     "id": 23008,
     "name": "梅尔菲摔倒倒",
-    "phash": "78d69ec6cc59c1a599f448d066e134656d73c249bc09d6a166c9c662e5a2edaa",
+    "phash": "7af69ec6cc59c1a599f448d066e134656d73c249bc09d6a966c9c662e5aaedaa",
     "card_type": "standard"
   },
   {
@@ -85886,7 +85994,7 @@
   {
     "id": 23014,
     "name": "双心切换",
-    "phash": "7f3c777a63aa63e86748b9c21ececc38cb34333e32718ed4976bcc19c58c79c4",
+    "phash": "7f3c777a63aa63e86748b9c21eeecc38cb34333e32718ed4936bcc19c58c79c4",
     "card_type": "standard"
   },
   {
@@ -85946,7 +86054,7 @@
   {
     "id": 23024,
     "name": "扑通通梅尔菲时间",
-    "phash": "1637443e4c3cda1eba0e76378c2cac4cc54e475fc71846ae0ac75b3bc18c9847",
+    "phash": "1637443e4c3cd21eba0e76378c2cac6cc54e475fc71846ae0acf5b3bc18c9847",
     "card_type": "standard"
   },
   {
@@ -86016,6 +86124,12 @@
     "card_type": "standard"
   },
   {
+    "id": 23135,
+    "name": "仪式的事前准备",
+    "phash": "4c82e650e6a0f2419209b43124d42ccb978ed39e336cbb2c4e2843e893a1a622",
+    "card_type": "standard"
+  },
+  {
     "id": 23137,
     "name": "伟魔少女 圣魔之阿耳忒弥斯",
     "phash": "7e023e84bd049f0c671a71227d531e9e8b66637213f64b9d8b2d9b2fb78eb343",
@@ -86070,9 +86184,45 @@
     "card_type": "standard"
   },
   {
+    "id": 23170,
+    "name": "破械式鬼 奢罗",
+    "phash": "9c65566203cc4b104f901bd18b730d91acf1ec63458ecdb2d1f547cb9cb6337c",
+    "card_type": "standard"
+  },
+  {
+    "id": 23171,
+    "name": "破械式鬼 修摩",
+    "phash": "71e12766a7b517144bcc87cd365c3c6519a5299512dd1615276b0e299a19a948",
+    "card_type": "standard"
+  },
+  {
+    "id": 23172,
+    "name": "破械冥官 迦牟罗",
+    "phash": "be71b999dbdce94e926e8a64ce349eb439e43951194789699070323818983e98",
+    "card_type": "standard"
+  },
+  {
     "id": 23173,
     "name": "破械焰魔天 阎魔",
     "phash": "eb343a119279c238c448e452613261a24466e646b036d22ea47c345c915e995e",
+    "card_type": "standard"
+  },
+  {
+    "id": 23174,
+    "name": "破械神双 拉基安",
+    "phash": "9280cba9e1d08548a558e390b3d54946d826933415259d9994f99c399d267d36",
+    "card_type": "standard"
+  },
+  {
+    "id": 23175,
+    "name": "破械转生",
+    "phash": "470ddc303c323dc1fb405f613a63b6a1b2c570c6e0a668b39c46cf74cb38619e",
+    "card_type": "standard"
+  },
+  {
+    "id": 23176,
+    "name": "破械习合",
+    "phash": "0f2d3f2f2e076c07380f7626ee928e1bce4d9f45dfc45f043f4838c899114c19",
     "card_type": "standard"
   },
   {
@@ -86118,6 +86268,12 @@
     "card_type": "standard"
   },
   {
+    "id": 23302,
+    "name": "森之圣兽 龙面花鹿",
+    "phash": "706ce468c9a19a4b3a7131f7e56cec7c5858d830d97097fc2f9929b568b84fde",
+    "card_type": "standard"
+  },
+  {
     "id": 23303,
     "name": "冒名者替换",
     "phash": "1c3e3c60b8c478dc38b69aa2fa60e633c624e64c32d3a39bc64d336d3d6f0a0c",
@@ -86127,6 +86283,12 @@
     "id": 23314,
     "name": "冒名者衍生物",
     "phash": "1c3e3c60b8c478dc38b69aa2fa60e633c624e64c32d3a39bc64d336d3d6f0a0c",
+    "card_type": "standard"
+  },
+  {
+    "id": 23348,
+    "name": "团结之凶魔龙 黑恶魔龙",
+    "phash": "5b9699b2b5714e548f5bcb99a19c1b7bd3c37494c939e1f17ce05ce7a1e88b26",
     "card_type": "standard"
   },
   {
@@ -86142,6 +86304,24 @@
     "card_type": "standard"
   },
   {
+    "id": 23367,
+    "name": "灿冠乘骑 迅快拉维",
+    "phash": "1afe167f3f799c39a9353ca486e7c45379f3ad69ce74cbf06f9808ed5b735373",
+    "card_type": "standard"
+  },
+  {
+    "id": 23372,
+    "name": "海中战型助手机器人",
+    "phash": "9b491959999c97a43db35c5c3709331b33d64f43fc3da7078bca5836189d3a5d",
+    "card_type": "standard"
+  },
+  {
+    "id": 23386,
+    "name": "魔法效果之剑",
+    "phash": "1b070d27067e0f3e33fc63f803fe6bb8b3bab6fe34bc72be4cb69bfcb7dfff3e",
+    "card_type": "standard"
+  },
+  {
     "id": 23387,
     "name": "三幻魔之天坏",
     "phash": "9c6c9627d740671c3b363341bd58bd4a5d2e2f3126300392e3db43195348568e",
@@ -86154,6 +86334,12 @@
     "card_type": "standard"
   },
   {
+    "id": 23400,
+    "name": "祟纸之报应",
+    "phash": "86d3c6dd194fd8f0dcd066c8cc88ec88eac8cacccc49c8ccf8e092e4f3643337",
+    "card_type": "standard"
+  },
+  {
     "id": 23416,
     "name": "魔女工艺・育种希德",
     "phash": "3dc166527266762e710ce205e6c44ea6a8d82899c05a9158a93199854bc20471",
@@ -86163,6 +86349,12 @@
     "id": 23419,
     "name": "异色眼凌驾龙",
     "phash": "c32493b36736cb649ad339d926998c962c36285b33df719679963a36dd169711",
+    "card_type": "standard"
+  },
+  {
+    "id": 23486,
+    "name": "邪恶的魔王－佐克",
+    "phash": "cd09b61633347d362eb70e252f2fe33fe33ffe71e7b1ce31d3309333136993c9",
     "card_type": "standard"
   },
   {
