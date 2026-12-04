@@ -1,5 +1,5 @@
-import * as ort from 'onnxruntime-web';
-import { Box, CardHashEntry, Match, RecognizedCard } from '../types';
+import type * as ort from 'onnxruntime-web/wasm';
+import { Box } from '../types';
 
 export const INPUT_SIZE = 1280;
 export const CONF_THRESHOLD = 0.7;
@@ -21,7 +21,13 @@ export const SAMPLE_OFFSETS = [
 // 设置为 50 比较保守，只有非常确信的匹配才跳过采样。
 export const EARLY_EXIT_DISTANCE = 50;
 
-export function preprocessImage(image: HTMLImageElement | HTMLCanvasElement): { tensor: ort.Tensor; scale: number; padX: number; padY: number } {
+export function preprocessImage(image: HTMLImageElement | HTMLCanvasElement): {
+    float32Data: Float32Array;
+    dims: [1, 3, number, number];
+    scale: number;
+    padX: number;
+    padY: number;
+} {
     const canvas = document.createElement('canvas');
     canvas.width = INPUT_SIZE;
     canvas.height = INPUT_SIZE;
@@ -47,8 +53,7 @@ export function preprocessImage(image: HTMLImageElement | HTMLCanvasElement): { 
         float32Data[2 * INPUT_SIZE * INPUT_SIZE + i] = data[i * 4 + 2] / 255; // B
     }
 
-    const tensor = new ort.Tensor('float32', float32Data, [1, 3, INPUT_SIZE, INPUT_SIZE]);
-    return { tensor, scale, padX, padY };
+    return { float32Data, dims: [1, 3, INPUT_SIZE, INPUT_SIZE], scale, padX, padY };
 }
 
 export function postprocessYOLO(output: ort.Tensor, scale: number, padX: number, padY: number, origW: number, origH: number): Box[] {

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import zh, { type Translations } from './zh';
 import ja from './ja';
 import en from './en';
+import { safeGetStorage, safeSetStorage } from '../utils/browserSafe';
 
 export type Locale = 'zh' | 'ja' | 'en';
 
@@ -36,23 +37,33 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 function detectLocale(): Locale {
-  const lang = navigator.language.toLowerCase();
+  const lang = (navigator.language || '').toLowerCase();
   if (lang.startsWith('ja')) return 'ja';
   if (lang.startsWith('en')) return 'en';
   return 'zh';
 }
 
-function getInitialLocale(): Locale {
-  if (typeof window === 'undefined') return 'zh';
-  const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+function resolveClientLocale(): Locale {
+  const saved = safeGetStorage(STORAGE_KEY) as Locale | null;
   if (saved && translations[saved]) return saved;
   const detected = detectLocale();
-  localStorage.setItem(STORAGE_KEY, detected);
+  safeSetStorage(STORAGE_KEY, detected);
   return detected;
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(getInitialLocale);
+  // Always start with 'zh' to match static HTML during hydration and avoid mismatches/storage crashes.
+  const [locale, setLocaleState] = useState<Locale>('zh');
+
+  useEffect(() => {
+    const resolved = resolveClientLocale();
+    if (resolved !== 'zh') {
+      setLocaleState(resolved);
+    }
+    if (document.body.dataset.i18nHide) {
+      delete document.body.dataset.i18nHide;
+    }
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = localeToLang[locale];
@@ -61,19 +72,17 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (meta) meta.setAttribute('content', translations[locale].layout.description);
     if (document.body.dataset.i18nHide) {
       delete document.body.dataset.i18nHide;
-      document.body.style.opacity = '';
     }
   }, [locale]);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    localStorage.setItem(STORAGE_KEY, l);
+    safeSetStorage(STORAGE_KEY, l);
   }, []);
 
   const t = useCallback((key: string, vars?: Record<string, string | number>): string => {
     const val = getNestedValue(translations[locale], key);
     if (val === undefined) {
-      // Fallback to zh
       const fallback = getNestedValue(translations.zh, key);
       return fallback ? interpolate(fallback, vars) : key;
     }

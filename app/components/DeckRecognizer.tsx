@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useRecognition } from '../hooks/useRecognition';
 import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
 import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck } from '../utils/cardApi';
+import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
 import { extractArtwork, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
@@ -16,14 +18,15 @@ import UploadArea from './ui/UploadArea';
 import CardCanvas from './ui/CardCanvas';
 import Sidebar from './ui/Sidebar';
 import Magnifier from './ui/Magnifier';
-import CropperModal from './ui/CropperModal';
 import FloatingToolbar from './ui/FloatingToolbar';
 import MobileCardDrawer from './ui/MobileCardDrawer';
 import HistoryDrawer from './ui/HistoryDrawer';
-import ShareModal from './ui/ShareModal';
 import YdkCanvas from './ui/YdkCanvas';
 import WelcomeModal from './ui/WelcomeModal';
 import { useTranslation } from '@/app/i18n';
+
+const CropperModal = dynamic(() => import('./ui/CropperModal'), { ssr: false });
+const ShareModal = dynamic(() => import('./ui/ShareModal'), { ssr: false });
 
 const loadImage = (file: File): Promise<HTMLImageElement> => {
     return new Promise((resolve, reject) => {
@@ -77,6 +80,7 @@ export default function DeckRecognizer() {
     const recognition = useRecognition();
     const {
         isInitializing,
+        initError,
         statusText,
         processingStage,
         recognizedCards,
@@ -96,6 +100,7 @@ export default function DeckRecognizer() {
         setProcessingStage,
         resetState,
         waitForInit,
+        clearInitError,
         cardInfoVersion
     } = recognition;
 
@@ -232,9 +237,25 @@ export default function DeckRecognizer() {
         handleMouseLeave
     } = canvasInteraction;
 
+    const continueWithUploadedImage = useCallback(async (img: HTMLImageElement) => {
+        try {
+            await waitForInit();
+            if (shouldAutoCrop(img, isMobile)) {
+                setShowCropper(true);
+            } else {
+                setOriginalImage(img);
+                processImageRef.current(img);
+            }
+        } catch (error) {
+            // initError state drives the recovery UI overlay (Retry / Choose Another Image) so we never show a blank screen.
+            console.error('模型初始化失败:', error);
+        }
+    }, [waitForInit, isMobile, setOriginalImage]);
+
     const handleFile = useCallback(async (file: File) => {
         artworkCacheRef.current.clear();
         resetState();
+        clearInitError();
         setSourceType('image');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -250,35 +271,19 @@ export default function DeckRecognizer() {
             history.replaceState(null, '', window.location.pathname);
         }
 
+        let img: HTMLImageElement;
         try {
-            const img = await loadImage(file);
-            setUploadedImage(img);
-
-            // 先等待模型初始化完成
-            await waitForInit();
-
-            // 模型就绪后，检查是否需要自动裁剪
-            if (shouldAutoCrop(img, isMobile)) {
-                setShowCropper(true);
-            } else {
-                setOriginalImage(img);
-                // 使用 ref 获取最新的 processImage，避免闭包陷阱
-                processImageRef.current(img);
-            }
-        } catch (error: any) {
+            img = await loadImage(file);
+        } catch (error) {
             console.error('图片加载失败:', error);
+            setUploadedImage(null);
+            setDeckCodeModal({ show: true, error: t('recognition.imageDecodeFailed') });
+            return;
         }
-    }, [resetState, setOriginalImage, isMobile, waitForInit]);
 
-    // 加载 card_data.json 用于 YDK 导入
-    const cardDataRef = useRef<{ id: number; name: string }[] | null>(null);
-    const loadCardData = useCallback(async () => {
-        if (cardDataRef.current) return cardDataRef.current;
-        const res = await fetch('/card_data.json');
-        const data = await res.json();
-        cardDataRef.current = data;
-        return data;
-    }, []);
+        setUploadedImage(img);
+        await continueWithUploadedImage(img);
+    }, [resetState, clearInitError, continueWithUploadedImage, t]);
 
     // 处理 YDK 导入
     const handleYdkImport = useCallback(async (ydkText: string) => {
@@ -301,13 +306,12 @@ export default function DeckRecognizer() {
             // Batch fetch by passwords
             const resultMap = await fetchCardInfoByPasswords(allPasswords);
 
-            // Also load card_data.json to get proper zh names
-            const cardData = await loadCardData();
+            // Also load card_data.json map to get proper zh names
+            const cardDataMap = await loadCardDataMap();
             const cardDataByPassword = new Map<number, { id: number; name: string }>();
 
-            // Build a lookup: for each result, find the card_data entry by konamiId
             for (const [pw, info] of resultMap) {
-                const cdEntry = cardData.find((c: { id: number; name: string }) => c.id === info.konamiId);
+                const cdEntry = cardDataMap.get(info.konamiId);
                 if (cdEntry) {
                     // Override zh name with card_data.json name
                     info.name = cdEntry.name;
@@ -372,7 +376,7 @@ export default function DeckRecognizer() {
             console.error('YDK 导入失败:', error);
             setProcessingStage('idle');
         }
-    }, [resetState, setProcessingStage, loadCardData, recognition, isMobile]);
+    }, [resetState, setProcessingStage, recognition, isMobile]);
 
     useEffect(() => {
         const handlePaste = (e: ClipboardEvent) => {
@@ -1146,33 +1150,71 @@ export default function DeckRecognizer() {
                     />
                 )}
 
-                {/* 等待模型加载界面 - 已上传图片但模型还在加载时显示 */}
-                {uploadedImage && !originalImage && isInitializing && (
-                    <div className="absolute inset-0 z-20 flex items-center justify-center bg-(--background)">
-                        <div className="flex flex-col items-center gap-4 p-8">
-                            <div className="w-12 h-12 rounded-full border-3 border-(--card-border) border-t-(--primary) animate-spin"></div>
-                            <div className="text-center">
-                                <p className="text-(--foreground) font-medium mb-1">
-                                    {statusText || t('recognition.loadingModel')}
-                                </p>
-                                <p className="text-sm text-(--foreground-muted)">
-                                    {modelDownloadProgress !== null
-                                        ? `${modelDownloadProgress}%`
-                                        : ''}
+                {/* 等待模型加载 / 加载失败恢复界面 - 已上传图片但尚未进入裁剪或画布时始终覆盖，彻底杜绝白屏 */}
+                {uploadedImage && !originalImage && !showCropper && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center bg-(--background) px-4">
+                        {isInitializing ? (
+                            <div className="flex flex-col items-center gap-4 p-8">
+                                <div className="w-12 h-12 rounded-full border-3 border-(--card-border) border-t-(--primary) animate-spin"></div>
+                                <div className="text-center">
+                                    <p className="text-(--foreground) font-medium mb-1">
+                                        {statusText || t('recognition.loadingModel')}
+                                    </p>
+                                    <p className="text-sm text-(--foreground-muted)">
+                                        {modelDownloadProgress !== null
+                                            ? `${modelDownloadProgress}%`
+                                            : ''}
+                                    </p>
+                                </div>
+                                {modelDownloadProgress !== null && (
+                                    <div className="w-full max-w-xs h-1.5 bg-(--card-border) rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-(--primary) transition-all duration-300"
+                                            style={{ width: `${modelDownloadProgress}%` }}
+                                        />
+                                    </div>
+                                )}
+                                <p className="text-xs text-(--foreground-subtle) mt-2">
+                                    {t('recognition.imageReady')}
                                 </p>
                             </div>
-                            {modelDownloadProgress !== null && (
-                                <div className="w-full max-w-xs h-1.5 bg-(--card-border) rounded-full overflow-hidden">
-                                    <div
-                                        className="h-full bg-(--primary) transition-all duration-300"
-                                        style={{ width: `${modelDownloadProgress}%` }}
-                                    />
+                        ) : (
+                            <div className="max-w-md w-full rounded-2xl bg-(--card-bg) border border-(--card-border) shadow-xl p-6 text-center">
+                                <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-500/15 flex items-center justify-center">
+                                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
                                 </div>
-                            )}
-                            <p className="text-xs text-(--foreground-subtle) mt-2">
-                                {t('recognition.imageReady')}
-                            </p>
-                        </div>
+                                <h3 className="text-lg font-bold text-(--foreground) mb-2">
+                                    {t('recognition.loadErrorTitle')}
+                                </h3>
+                                {initError && (
+                                    <p className="text-xs font-mono text-(--foreground-muted) bg-(--background-secondary) rounded-lg px-3 py-2 mb-3 break-all">
+                                        {initError}
+                                    </p>
+                                )}
+                                <p className="text-sm text-(--foreground-muted) mb-6">
+                                    {t('recognition.loadErrorHint')}
+                                </p>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={() => {
+                                            setUploadedImage(null);
+                                            clearInitError();
+                                        }}
+                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--background-secondary) text-(--foreground) font-medium hover:bg-(--card-border) transition-colors cursor-pointer"
+                                    >
+                                        {t('recognition.backToUpload')}
+                                    </button>
+                                    <button
+                                        onClick={() => void continueWithUploadedImage(uploadedImage)}
+                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) text-white font-medium hover:bg-(--primary-hover) transition-colors cursor-pointer shadow-lg shadow-(--primary)/20"
+                                    >
+                                        {t('recognition.retryLoad')}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 

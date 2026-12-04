@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from '@/app/i18n';
-import * as ort from 'onnxruntime-web';
-import { Database, get_phash_raw } from 'core-wasm';
-import { Box, CardHashEntry, RecognizedCard, CardInfo, Match } from '../types';
+import type * as ort from 'onnxruntime-web/wasm';
+import type { Database } from 'core-wasm';
+import { Box, RecognizedCard, CardInfo, Match } from '../types';
 import {
     preprocessImage,
     postprocessYOLO,
@@ -15,7 +15,7 @@ import {
 } from '../utils/recognition';
 import { getCardImageUrl } from '../config';
 import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo } from '../utils/cardApi';
-import { getRecognitionRuntime, subscribeRuntime } from '../utils/recognitionRuntime';
+import { getRecognitionRuntime, subscribeRuntime, type Runtime } from '../utils/recognitionRuntime';
 
 export { globalCardInfoCache };
 
@@ -30,6 +30,7 @@ export interface ProcessingVisual {
 export interface UseRecognitionReturn {
     // 状态
     isInitializing: boolean;
+    initError: string | null;
     statusText: string;
     processingStage: ProcessingStage;
     progress: number;
@@ -58,6 +59,7 @@ export interface UseRecognitionReturn {
     setProcessingStage: React.Dispatch<React.SetStateAction<ProcessingStage>>;
     resetState: () => void;
     waitForInit: () => Promise<void>;
+    clearInitError: () => void;
     cardInfoVersion: number;
 }
 
@@ -65,17 +67,14 @@ export function useRecognition(): UseRecognitionReturn {
     const { t, locale } = useTranslation();
     // 会话状态
     const [session, setSession] = useState<ort.InferenceSession | null>(null);
-    const [hashDatabase, setHashDatabase] = useState<CardHashEntry[] | null>(null);
     const [wasmDb, setWasmDb] = useState<Database | null>(null);
     const [isInitializing, setIsInitializing] = useState(true);
+    const [initError, setInitError] = useState<string | null>(null);
     const [statusText, setStatusText] = useState('');
     const [modelDownloadProgress, setModelDownloadProgress] = useState<number | null>(null);
 
     // 使用 ref 存储最新值，解决闭包陷阱问题
-    // 在初始化完成时直接更新 ref（同步），确保 processImage 能立即访问到最新值
-    const sessionRef = useRef<ort.InferenceSession | null>(null);
-    const hashDatabaseRef = useRef<CardHashEntry[] | null>(null);
-    const wasmDbRef = useRef<Database | null>(null);
+    const runtimeRef = useRef<Runtime | null>(null);
     const localeRef = useRef(locale);
     localeRef.current = locale;
 
@@ -84,21 +83,24 @@ export function useRecognition(): UseRecognitionReturn {
     translationRef.current = t;
     const activeRef = useRef(false);
     const waitForInit = useCallback(async () => {
-        if (activeRef.current) setIsInitializing(true);
+        if (activeRef.current) {
+            setIsInitializing(true);
+            setInitError(null);
+        }
         try {
             const runtime = await getRecognitionRuntime();
             if (!activeRef.current) return;
-            sessionRef.current = runtime.session;
-            hashDatabaseRef.current = runtime.hashes;
-            wasmDbRef.current = runtime.database;
+            runtimeRef.current = runtime;
             setSession(runtime.session);
-            setHashDatabase(runtime.hashes);
             setWasmDb(runtime.database);
+            setInitError(null);
             setStatusText(translationRef.current('recognition.ready'));
         } catch (error) {
-            if (activeRef.current) setStatusText(translationRef.current('recognition.initFailed', {
-                message: error instanceof Error ? error.message : String(error),
-            }));
+            const message = error instanceof Error ? error.message : String(error);
+            if (activeRef.current) {
+                setInitError(message);
+                setStatusText(translationRef.current('recognition.initFailed', { message }));
+            }
             throw error;
         } finally {
             if (activeRef.current) {
@@ -106,6 +108,10 @@ export function useRecognition(): UseRecognitionReturn {
                 setModelDownloadProgress(null);
             }
         }
+    }, []);
+
+    const clearInitError = useCallback(() => {
+        setInitError(null);
     }, []);
 
     // 图像和处理状态
@@ -123,7 +129,7 @@ export function useRecognition(): UseRecognitionReturn {
 
     const latestRequestedNameRef = useRef<string | null>(null);
 
-    // Share initialization across mounts; failures reject callers and can be retried.
+    // Share initialization across mounts; defer slightly so first paint and changelog load uncontested.
     useEffect(() => {
         activeRef.current = true;
         const unsubscribe = subscribeRuntime(({ stage, percent }) => {
@@ -134,8 +140,29 @@ export function useRecognition(): UseRecognitionReturn {
                     : translate('recognition.downloadingModelProgress', { progress: percent }))
                 : translate(stage === 'cache' ? 'recognition.readingModelCache' : 'recognition.initializingEngine'));
         });
-        void waitForInit().catch(console.error);
-        return () => { activeRef.current = false; unsubscribe(); };
+
+        let cancelled = false;
+        const startWarmup = () => {
+            if (!cancelled) void waitForInit().catch(console.error);
+        };
+
+        let idleId: number | null = null;
+        let timerId: ReturnType<typeof setTimeout> | null = null;
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            idleId = window.requestIdleCallback(startWarmup, { timeout: 600 });
+        } else {
+            timerId = setTimeout(startWarmup, 250);
+        }
+
+        return () => {
+            cancelled = true;
+            activeRef.current = false;
+            unsubscribe();
+            if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+                window.cancelIdleCallback(idleId);
+            }
+            if (timerId !== null) clearTimeout(timerId);
+        };
     }, [waitForInit]);
 
     // 重置状态
@@ -182,18 +209,17 @@ export function useRecognition(): UseRecognitionReturn {
     // 处理图像管道
     const processImage = useCallback(async (img: HTMLImageElement) => {
         // 使用 ref 获取最新值，避免闭包陷阱
-        const currentSession = sessionRef.current;
-        const currentHashDatabase = hashDatabaseRef.current;
-        const currentWasmDb = wasmDbRef.current;
-
-        if (!currentSession || !currentHashDatabase || !currentWasmDb) return;
+        const runtime = runtimeRef.current;
+        if (!runtime) return;
+        const { session: currentSession, database: currentWasmDb, getPhashRaw, createFloat32Tensor } = runtime;
 
         try {
             setProcessingStage('detecting');
             setStatusText(t('recognition.detectingCards'));
             await new Promise(resolve => requestAnimationFrame(resolve));
 
-            const { tensor, scale, padX, padY } = preprocessImage(img);
+            const { float32Data, dims, scale, padX, padY } = preprocessImage(img);
+            const tensor = createFloat32Tensor(float32Data, dims);
             const feeds = { images: tensor };
             const results = await currentSession.run(feeds);
             const output = results[Object.keys(results)[0]];
@@ -252,8 +278,8 @@ export function useRecognition(): UseRecognitionReturn {
                     const dataPendulum = imageProcessor.process(ctx, sampleBox, PENDULUM_CARD);
 
                     // ImageProcessor 固定输出 128x128
-                    const hashStandard = get_phash_raw(dataStandard, 128, 128);
-                    const hashPendulum = get_phash_raw(dataPendulum, 128, 128);
+                    const hashStandard = getPhashRaw(dataStandard, 128, 128);
+                    const hashPendulum = getPhashRaw(dataPendulum, 128, 128);
 
                     const matchesStandard = currentWasmDb.find_best_match(hashStandard, 'standard');
                     const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
@@ -374,8 +400,9 @@ export function useRecognition(): UseRecognitionReturn {
     // box 参数可选，如果传入则使用传入的 box，否则从 recognizedCards 读取
     // 这解决了状态更新时序问题：当调用者已经有新的 box 时，直接传入避免读取旧状态
     const reprocessCard = useCallback(async (index: number, forcePendulum: boolean = false, boxOverride?: Box) => {
-        const currentWasmDb = wasmDbRef.current;
-        if (!originalImage || !currentWasmDb) return;
+        const runtime = runtimeRef.current;
+        if (!originalImage || !runtime) return;
+        const { database: currentWasmDb, getPhashRaw } = runtime;
         const card = recognizedCards[index];
         const box = boxOverride || card.box;
 
@@ -404,8 +431,8 @@ export function useRecognition(): UseRecognitionReturn {
             const dataStandard = imageProcessor.process(ctx, sampleBox, STANDARD_CARD);
             const dataPendulum = imageProcessor.process(ctx, sampleBox, PENDULUM_CARD);
 
-            const hashStandard = get_phash_raw(dataStandard, 128, 128);
-            const hashPendulum = get_phash_raw(dataPendulum, 128, 128);
+            const hashStandard = getPhashRaw(dataStandard, 128, 128);
+            const hashPendulum = getPhashRaw(dataPendulum, 128, 128);
 
             const matchesStandard = currentWasmDb.find_best_match(hashStandard, 'standard');
             const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
@@ -488,6 +515,7 @@ export function useRecognition(): UseRecognitionReturn {
 
     return {
         isInitializing,
+        initError,
         statusText,
         processingStage,
         progress,
@@ -512,6 +540,7 @@ export function useRecognition(): UseRecognitionReturn {
         setProcessingStage,
         resetState,
         waitForInit,
+        clearInitError,
         cardInfoVersion
     };
 }

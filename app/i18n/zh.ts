@@ -133,6 +133,11 @@ const zh = {
     loadingModel: '正在加载模型',
     firstVisitHint: '首次访问需要几秒钟下载模型文件...',
     imageReady: '图片已准备好，模型加载完成后将自动处理',
+    loadErrorTitle: '识别引擎加载失败',
+    loadErrorHint: '请检查网络连接后点击重试，无需重新选择截图',
+    retryLoad: '重试加载',
+    backToUpload: '重新选择图片',
+    imageDecodeFailed: '图片读取失败，请更换截图重试',
   },
   deck: {
     mainDeck: '主卡组',

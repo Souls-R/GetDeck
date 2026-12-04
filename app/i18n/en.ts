@@ -135,6 +135,11 @@ const en: Translations = {
     loadingModel: 'Loading model',
     firstVisitHint: 'First visit requires a few seconds to download the model file...',
     imageReady: 'Image ready, will be processed automatically after model loads',
+    loadErrorTitle: 'Failed to Load Recognition Engine',
+    loadErrorHint: 'Check your network connection and retry — your screenshot is still ready',
+    retryLoad: 'Retry',
+    backToUpload: 'Choose Another Image',
+    imageDecodeFailed: 'Failed to decode image, please try another file',
   },
   deck: {
     mainDeck: 'Main Deck',

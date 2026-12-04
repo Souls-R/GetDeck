@@ -1,14 +1,17 @@
 @import "tailwindcss";
 
-/* i18n 防闪烁：JS 出错时 fallback 显示 */
+/* i18n 防闪烁：仅用属性控制，JS 慢或出错时 350ms 后由 CSS 动画兜底显示 */
 body[data-i18n-hide] {
-  animation: i18n-fallback 0s 0.5s forwards;
+  opacity: 0;
+  animation: i18n-fallback 0s 0.35s forwards;
 }
 @keyframes i18n-fallback {
   to { opacity: 1; }
 }
 
 :root {
+  --font-inter: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* 干净专业的配色系统 */
   --background: #ffffff;
   --background-secondary: #fafafa;

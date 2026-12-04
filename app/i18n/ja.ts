@@ -135,6 +135,11 @@ const ja: Translations = {
     loadingModel: 'モデルを読み込み中',
     firstVisitHint: '初回アクセス時はモデルファイルのダウンロードに数秒かかります...',
     imageReady: '画像の準備完了、モデル読み込み後に自動処理されます',
+    loadErrorTitle: '認識エンジンの読み込みに失敗しました',
+    loadErrorHint: 'ネットワーク接続を確認して再試行してください（画像の再選択は不要です）',
+    retryLoad: '再試行',
+    backToUpload: '別の画像を選択',
+    imageDecodeFailed: '画像の読み込みに失敗しました。別のファイルをお試しください',
   },
   deck: {
     mainDeck: 'メインデッキ',

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '@/app/i18n';
+import { safeGetStorage, safeSetStorage } from '@/app/utils/browserSafe';
 
 const STORAGE_KEY = 'getdeck-welcome-shown-v3';
 
@@ -15,7 +16,7 @@ export default function WelcomeModal({ isOpen, onClose }: WelcomeModalProps) {
     const [autoShow, setAutoShow] = useState(false);
 
     useEffect(() => {
-        if (!localStorage.getItem(STORAGE_KEY)) {
+        if (!safeGetStorage(STORAGE_KEY)) {
             setAutoShow(true);
         }
     }, []);
@@ -23,7 +24,7 @@ export default function WelcomeModal({ isOpen, onClose }: WelcomeModalProps) {
     const show = isOpen ?? autoShow;
 
     const handleClose = () => {
-        localStorage.setItem(STORAGE_KEY, '1');
+        safeSetStorage(STORAGE_KEY, '1');
         setAutoShow(false);
         onClose?.();
     };

@@ -10,6 +10,7 @@ import { apiUrl, siteUrl, getCardImageUrl } from '../config';
 import { useTranslation } from '@/app/i18n';
 import { CardInfo } from '../types';
 import { globalCardInfoCache, fetchCardInfoBatch, isExtraDeck, getCardBadges } from '../utils/cardApi';
+import { loadCardDataMap, type CardDataEntry } from '../utils/cardDataLoader';
 import { getLocalizedCardName, getLocalizedCardText } from '../i18n/cardName';
 
 interface DeckData {
@@ -27,34 +28,10 @@ interface DeckResponse {
     created_at: number;
 }
 
-interface CardData {
-    id: number;
-    name: string;
-}
-
-// 加载本地卡片数据
-let cardDataCache: CardData[] | null = null;
-let cardDataPromise: Promise<CardData[]> | null = null;
-
-async function loadCardData(): Promise<CardData[]> {
-    if (cardDataCache) return cardDataCache;
-    if (cardDataPromise) return cardDataPromise;
-
-    cardDataPromise = fetch('/card_data.json')
-        .then(res => res.json())
-        .then(data => {
-            cardDataCache = data;
-            return data;
-        });
-
-    return cardDataPromise;
-}
-
-
 // 通过游戏ID获取卡片数据条目
-async function getCardDataById(gameId: string): Promise<CardData | null> {
-    const cardData = await loadCardData();
-    return cardData.find(c => String(c.id) === gameId) || null;
+async function getCardDataById(gameId: string): Promise<CardDataEntry | null> {
+    const map = await loadCardDataMap();
+    return map.get(Number(gameId)) || null;
 }
 
 // 格式化卡片描述文字
@@ -343,10 +320,10 @@ function DeckContent() {
             ];
 
             // Batch fetch all card info
-            const cardData = await loadCardData();
+            const cardDataMap = await loadCardDataMap();
             const entries: { id: number; name: string }[] = [];
             for (const gameId of [...new Set(allGameIds)]) {
-                const card = cardData.find(c => String(c.id) === gameId);
+                const card = cardDataMap.get(Number(gameId));
                 if (card) entries.push({ id: card.id, name: card.name });
             }
             await fetchCardInfoBatch(entries);
@@ -355,7 +332,7 @@ function DeckContent() {
             const extraIds: number[] = [];
 
             for (const gameId of allGameIds) {
-                const card = cardData.find(c => String(c.id) === gameId);
+                const card = cardDataMap.get(Number(gameId));
                 if (!card) continue;
                 const info = globalCardInfoCache[card.name];
                 const baigeId = info?.password;
@@ -412,11 +389,11 @@ function DeckContent() {
         if (allCards.length === 0) return;
         const uniqueIds = [...new Set(allCards)];
         (async () => {
-            const cardData = await loadCardData();
+            const cardDataMap = await loadCardDataMap();
             const newMap = new Map<string, string>();
             const entries: { id: number; name: string }[] = [];
             for (const gameId of uniqueIds) {
-                const card = cardData.find(c => String(c.id) === gameId);
+                const card = cardDataMap.get(Number(gameId));
                 if (card) {
                     newMap.set(gameId, card.name);
                     entries.push({ id: card.id, name: card.name });
