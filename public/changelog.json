@@ -171,7 +171,7 @@
           "name": "扑通通梅尔菲时间"
         }
       ],
-      "total_cards": 14183,
+      "total_cards": 14143,
       "added_count": 29,
       "updated_count": 12
     },
@@ -201,7 +201,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14154,
+      "total_cards": 14114,
       "added_count": 5,
       "updated_count": 0
     },
@@ -368,7 +368,7 @@
           "name": "护石庭园"
         }
       ],
-      "total_cards": 14150,
+      "total_cards": 14109,
       "added_count": 20,
       "updated_count": 19
     },
@@ -376,26 +376,6 @@
       "version": "202611180950",
       "sync_date": "2026-11-19T17:28:23Z",
       "added_cards": [
-        {
-          "id": 3132,
-          "name": "创世方界超神 圣辉神魂・无量"
-        },
-        {
-          "id": 3133,
-          "name": "暗黑方界邪神 深红新星・三相"
-        },
-        {
-          "id": 3134,
-          "name": "海晶少女 真实之心"
-        },
-        {
-          "id": 3135,
-          "name": "海晶少女 魔泡大堡礁"
-        },
-        {
-          "id": 3136,
-          "name": "鬼计主宰 阿尔卡德"
-        },
         {
           "id": 22696,
           "name": "星尘龙－牺牲者圣域"
@@ -415,17 +395,13 @@
       ],
       "updated_cards": [
         {
-          "id": 3131,
-          "name": "驰骋横越炎之平原的百兽之王"
-        },
-        {
           "id": 22989,
           "name": "超元特防队 暗夜屠杀者"
         }
       ],
-      "total_cards": 14130,
-      "added_count": 9,
-      "updated_count": 2
+      "total_cards": 14089,
+      "added_count": 4,
+      "updated_count": 1
     },
     {
       "version": "20261105",
@@ -546,81 +522,9 @@
         {
           "id": 23875,
           "name": "六花水月"
-        },
-        {
-          "id": 30019,
-          "name": "编号107 银河眼时空龙"
         }
       ],
       "updated_cards": [
-        {
-          "id": 3105,
-          "name": "真红眼超越黑龙"
-        },
-        {
-          "id": 3106,
-          "name": "天下独步之大义贼"
-        },
-        {
-          "id": 3107,
-          "name": "真红眼超越黑龙"
-        },
-        {
-          "id": 3108,
-          "name": "金神之战艮鬼 赤沙"
-        },
-        {
-          "id": 3109,
-          "name": "苍海龙神－超代达罗斯・狂怒"
-        },
-        {
-          "id": 3110,
-          "name": "命运－英雄 无惧魔侠"
-        },
-        {
-          "id": 3111,
-          "name": "天下独步之大义贼"
-        },
-        {
-          "id": 3113,
-          "name": "神圣心护罩－心灵之力－"
-        },
-        {
-          "id": 3115,
-          "name": "暗黑武装龙・湮灭"
-        },
-        {
-          "id": 3118,
-          "name": "塞尼特纳赫特・斯芬克斯"
-        },
-        {
-          "id": 3119,
-          "name": "盈彩月夜之天 西艾萝－一掷乾坤"
-        },
-        {
-          "id": 3120,
-          "name": "盈彩月夜之望 斯奎兹－千金大奖"
-        },
-        {
-          "id": 3122,
-          "name": "尤贝尔"
-        },
-        {
-          "id": 3123,
-          "name": "邪心教典"
-        },
-        {
-          "id": 3124,
-          "name": "向未来的希望－永望荣合"
-        },
-        {
-          "id": 3128,
-          "name": "白鸦之森的女主人 迪亚贝尔赛"
-        },
-        {
-          "id": 3131,
-          "name": "驰骋横越炎之平原的百兽之王"
-        },
         {
           "id": 22182,
           "name": "死地误算守护"
@@ -686,9 +590,9 @@
           "name": "魔女工艺掌门・大魔女桑德里永"
         }
       ],
-      "total_cards": 14121,
-      "added_count": 30,
-      "updated_count": 33
+      "total_cards": 14085,
+      "added_count": 29,
+      "updated_count": 16
     },
     {
       "version": "202610271023",
@@ -712,46 +616,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14098,
+      "total_cards": 14056,
       "added_count": 4,
-      "updated_count": 0
-    },
-    {
-      "version": "202610231157",
-      "sync_date": "2026-10-26T15:18:52Z",
-      "added_cards": [
-        {
-          "id": 3125,
-          "name": "暗黑太阳神－拉之翼神龙"
-        },
-        {
-          "id": 3126,
-          "name": "神鹰女郎三姐妹・三角狂欢"
-        },
-        {
-          "id": 3127,
-          "name": "轮回虫龙・铜身三戟龙"
-        },
-        {
-          "id": 3128,
-          "name": "白鸦之森的女主人 迪亚贝尔赛"
-        },
-        {
-          "id": 3129,
-          "name": "六花深圣泪滴花束"
-        },
-        {
-          "id": 3130,
-          "name": "无垢奥艺之绊 神艺"
-        },
-        {
-          "id": 3131,
-          "name": "驰骋横越炎之平原的百兽之王"
-        }
-      ],
-      "updated_cards": [],
-      "total_cards": 14095,
-      "added_count": 7,
       "updated_count": 0
     },
     {
@@ -921,7 +787,7 @@
           "name": "魔法名－“洛萨门蒂”新世界的开始"
         }
       ],
-      "total_cards": 14088,
+      "total_cards": 14052,
       "added_count": 14,
       "updated_count": 26
     },
@@ -939,56 +805,14 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14076,
+      "total_cards": 14038,
       "added_count": 2,
-      "updated_count": 0
-    },
-    {
-      "version": "202609080120",
-      "sync_date": "2026-09-10T12:59:10Z",
-      "added_cards": [
-        {
-          "id": 3122,
-          "name": "尤贝尔"
-        },
-        {
-          "id": 3123,
-          "name": "邪心教典"
-        },
-        {
-          "id": 3124,
-          "name": "向未来的希望－永望荣合"
-        }
-      ],
-      "updated_cards": [],
-      "total_cards": 14074,
-      "added_count": 3,
       "updated_count": 0
     },
     {
       "version": "20260903",
       "sync_date": "2026-09-03T12:55:31Z",
       "added_cards": [
-        {
-          "id": 3117,
-          "name": "塞尼特的启示者－奈菲尔塔利"
-        },
-        {
-          "id": 3118,
-          "name": "塞尼特纳赫特・斯芬克斯"
-        },
-        {
-          "id": 3119,
-          "name": "盈彩月夜之天 西艾萝－一掷乾坤"
-        },
-        {
-          "id": 3120,
-          "name": "盈彩月夜之望 斯奎兹－千金大奖"
-        },
-        {
-          "id": 3121,
-          "name": "虚蚀异解△灾罕纳姆"
-        },
         {
           "id": 3898,
           "name": "电子龙无限"
@@ -1176,8 +1000,8 @@
           "name": "小丑戏帮《终演》"
         }
       ],
-      "total_cards": 14075,
-      "added_count": 25,
+      "total_cards": 14036,
+      "added_count": 20,
       "updated_count": 26
     },
     {
@@ -1194,7 +1018,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14050,
+      "total_cards": 14016,
       "added_count": 2,
       "updated_count": 0
     },
@@ -1488,64 +1312,14 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14048,
+      "total_cards": 14014,
       "added_count": 134,
       "updated_count": 0
     },
     {
       "version": "202608051311",
-      "sync_date": "2026-08-06T05:25:38Z",
-      "added_cards": [],
-      "updated_cards": [
-        {
-          "id": 3105,
-          "name": "真红眼超越黑龙"
-        },
-        {
-          "id": 3106,
-          "name": "天下独步之大义贼"
-        },
-        {
-          "id": 3113,
-          "name": "神圣心护罩－心灵之力－"
-        },
-        {
-          "id": 3114,
-          "name": "来自冥府的使者"
-        },
-        {
-          "id": 3115,
-          "name": "暗黑武装龙・湮灭"
-        },
-        {
-          "id": 3116,
-          "name": "冰结界之龙胤 千枪龙"
-        }
-      ],
-      "total_cards": 13914,
-      "added_count": 0,
-      "updated_count": 6
-    },
-    {
-      "version": "202608051311",
       "sync_date": "2026-08-06T03:21:35Z",
       "added_cards": [
-        {
-          "id": 3113,
-          "name": "神圣心护罩－心灵之力－"
-        },
-        {
-          "id": 3114,
-          "name": "来自冥府的使者"
-        },
-        {
-          "id": 3115,
-          "name": "暗黑武装龙・湮灭"
-        },
-        {
-          "id": 3116,
-          "name": "冰结界之龙胤 千枪龙"
-        },
         {
           "id": 3407,
           "name": "元素－英雄 大气人"
@@ -1752,8 +1526,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13914,
-      "added_count": 55,
+      "total_cards": 13880,
+      "added_count": 51,
       "updated_count": 0
     },
     {
@@ -1770,7 +1544,7 @@
           "name": "灵主王之波动"
         }
       ],
-      "total_cards": 13859,
+      "total_cards": 13829,
       "added_count": 0,
       "updated_count": 2
     },
@@ -1880,7 +1654,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13859,
+      "total_cards": 13829,
       "added_count": 25,
       "updated_count": 0
     },
@@ -1910,7 +1684,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13835,
+      "total_cards": 13804,
       "added_count": 5,
       "updated_count": 0
     },
@@ -1918,34 +1692,6 @@
       "version": "20260709",
       "sync_date": "2026-07-09T18:03:36Z",
       "added_cards": [
-        {
-          "id": 3105,
-          "name": "真红眼超越黑龙"
-        },
-        {
-          "id": 3106,
-          "name": "天下独步之大义贼"
-        },
-        {
-          "id": 3107,
-          "name": "真红眼超越黑龙"
-        },
-        {
-          "id": 3108,
-          "name": "金神之战艮鬼 赤沙"
-        },
-        {
-          "id": 3109,
-          "name": "苍海龙神－超代达罗斯・狂怒"
-        },
-        {
-          "id": 3110,
-          "name": "命运－英雄 无惧魔侠"
-        },
-        {
-          "id": 3111,
-          "name": "天下独步之大义贼"
-        },
         {
           "id": 21238,
           "name": "庆典气球"
@@ -2112,8 +1858,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13830,
-      "added_count": 48,
+      "total_cards": 13799,
+      "added_count": 41,
       "updated_count": 0
     },
     {
@@ -2142,7 +1888,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13782,
+      "total_cards": 13758,
       "added_count": 5,
       "updated_count": 0
     },
@@ -2150,46 +1896,6 @@
       "version": "202606040957",
       "sync_date": "2026-06-08T01:06:48Z",
       "added_cards": [
-        {
-          "id": 3100,
-          "name": "墓场的鬼魂王－南瓜王－"
-        },
-        {
-          "id": 3101,
-          "name": "不死大军团"
-        },
-        {
-          "id": 3102,
-          "name": "R.B.布鲁特・布鲁斯"
-        },
-        {
-          "id": 3103,
-          "name": "第55次GMX应用实验"
-        },
-        {
-          "id": 3104,
-          "name": "GMX－异特种ALLOS"
-        },
-        {
-          "id": 3195,
-          "name": "青眼卡通究极龙"
-        },
-        {
-          "id": 3196,
-          "name": "完美卡通世界"
-        },
-        {
-          "id": 3197,
-          "name": "魔女工艺掌门・大魔女桑德里永"
-        },
-        {
-          "id": 3198,
-          "name": "魔女工艺・瓦尔普吉斯夜行"
-        },
-        {
-          "id": 3199,
-          "name": "破械焰魔天 阎魔"
-        },
         {
           "id": 21439,
           "name": "威咖杯！摩卡"
@@ -2396,54 +2102,14 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13777,
-      "added_count": 61,
+      "total_cards": 13753,
+      "added_count": 51,
       "updated_count": 0
     },
     {
       "version": "20260507",
       "sync_date": "2026-05-07T15:41:59Z",
       "added_cards": [
-        {
-          "id": 3180,
-          "name": "红莲的王者"
-        },
-        {
-          "id": 3181,
-          "name": "霸王暴龙 凶饿猛毒透翼龙"
-        },
-        {
-          "id": 3182,
-          "name": "混绝狱神 皮托里姆"
-        },
-        {
-          "id": 3183,
-          "name": "小丑戏帮 白脸"
-        },
-        {
-          "id": 3184,
-          "name": "四花缭乱之灵使"
-        },
-        {
-          "id": 3185,
-          "name": "水灵使 艾里雅"
-        },
-        {
-          "id": 3186,
-          "name": "火灵使 希塔"
-        },
-        {
-          "id": 3187,
-          "name": "风灵使 薇茵"
-        },
-        {
-          "id": 3188,
-          "name": "地灵使 奥丝"
-        },
-        {
-          "id": 3189,
-          "name": "大轮之灵使"
-        },
         {
           "id": 21788,
           "name": "葬语再世神 德瓦利姆"
@@ -2598,8 +2264,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13716,
-      "added_count": 48,
+      "total_cards": 13702,
+      "added_count": 38,
       "updated_count": 0
     },
     {
@@ -2628,7 +2294,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13668,
+      "total_cards": 13664,
       "added_count": 5,
       "updated_count": 0
     },
@@ -2636,22 +2302,6 @@
       "version": "202604090137",
       "sync_date": "2026-04-09T07:47:24Z",
       "added_cards": [
-        {
-          "id": 3191,
-          "name": "光与暗的战士 混沌士兵"
-        },
-        {
-          "id": 3192,
-          "name": "混沌三幻魔"
-        },
-        {
-          "id": 3193,
-          "name": "威斯卡・雷盟"
-        },
-        {
-          "id": 3194,
-          "name": "追忆之阿莱斯特"
-        },
         {
           "id": 21410,
           "name": "白煞鲨"
@@ -2806,8 +2456,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 13663,
-      "added_count": 42,
+      "total_cards": 13659,
+      "added_count": 38,
       "updated_count": 0
     },
     {
