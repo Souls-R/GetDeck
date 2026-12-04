@@ -2472,12 +2472,6 @@
     "card_type": "standard"
   },
   {
-    "id": 4344,
-    "name": "梦幻的咖喱",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 4345,
     "name": "红药水",
     "phash": "f2ca60b270a478986c327058685a76cd3cc73e6716271e259e279db17b1825dc",
@@ -2535,12 +2529,6 @@
     "id": 4354,
     "name": "光之护封剑",
     "phash": "ef08b512f710db24cf0ccd4ca55ae69892b6d338c964cd4cd4ccca8cc150a044",
-    "card_type": "standard"
-  },
-  {
-    "id": 4355,
-    "name": "六芒星之咒缚",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
     "card_type": "standard"
   },
   {
@@ -5412,12 +5400,6 @@
     "card_type": "standard"
   },
   {
-    "id": 4867,
-    "name": "融合",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 4868,
     "name": "魔女狩猎",
     "phash": "79210e87070fd32c5b6639679ce35d665962d8f8da389774493f1b3fe68f3d43",
@@ -6930,12 +6912,6 @@
     "card_type": "standard"
   },
   {
-    "id": 5165,
-    "name": "黑魔导",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 5166,
     "name": "千把刀",
     "phash": "874407610e531cc63c8c9c39393373669ece4caadfa0f3c13bd2794e438e40fe",
@@ -7410,12 +7386,6 @@
     "card_type": "standard"
   },
   {
-    "id": 5275,
-    "name": "诱饵娃娃",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 5276,
     "name": "结合之门",
     "phash": "60328db43fb14fb2dd64866d2c294ceb62f6e2f423be0317a2da266d4e1c942a",
@@ -7437,12 +7407,6 @@
     "id": 5279,
     "name": "龙魂之力",
     "phash": "eda16dc0324f331b398a9be3ca718e0cdb4677c25bca998ecda6bf1337834392",
-    "card_type": "standard"
-  },
-  {
-    "id": 5280,
-    "name": "灵魂消灭",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
     "card_type": "standard"
   },
   {
@@ -8052,12 +8016,6 @@
     "card_type": "standard"
   },
   {
-    "id": 5392,
-    "name": "天变地异",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 5393,
     "name": "盗贼的精奥",
     "phash": "922495499541b191ed00cf085f2837043686174acb4a8f99ad439f267f361f6a",
@@ -8541,12 +8499,6 @@
     "id": 5493,
     "name": "邪神之大灾害",
     "phash": "1e300f6e06dbd2a6b7c4b1c2296487e771bcbc8c96dc5bd367793799f735c21f",
-    "card_type": "standard"
-  },
-  {
-    "id": 5494,
-    "name": "谜题",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
     "card_type": "standard"
   },
   {
@@ -9279,12 +9231,6 @@
     "id": 5628,
     "name": "超魔导剑士－黑暗帕拉丁",
     "phash": "81832184818209cb09dbab313b8b959657d28aea8c569468b46468b630cdacc5",
-    "card_type": "standard"
-  },
-  {
-    "id": 5629,
-    "name": "二重魔法",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
     "card_type": "standard"
   },
   {
@@ -12750,12 +12696,6 @@
     "card_type": "standard"
   },
   {
-    "id": 6276,
-    "name": "杆位",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 6277,
     "name": "惩罚游戏！",
     "phash": "612b73bad29b262d9a979bb5a321a10d894de14c7234b34d930ae394e324e324",
@@ -15024,12 +14964,6 @@
     "card_type": "standard"
   },
   {
-    "id": 6715,
-    "name": "战场的惨剧",
-    "phash": "9e497e4ecb261d4c95dccb8c719c733e1396d7c93f307d187d016f247d048601",
-    "card_type": "standard"
-  },
-  {
     "id": 6716,
     "name": "升变",
     "phash": "e390e3d8e6cca4666832f398e3cc77947399778a738c730cf3e3ef20dd00db04",
@@ -16413,12 +16347,6 @@
     "id": 6988,
     "name": "元素－英雄 光辉新宇侠",
     "phash": "49cbcf61e736a61627d5a31c7f4637c479421d53ec33f4274083a196b624b24c",
-    "card_type": "standard"
-  },
-  {
-    "id": 6989,
-    "name": "元素－英雄 天空新宇侠",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
     "card_type": "standard"
   },
   {
@@ -23316,12 +23244,6 @@
     "card_type": "standard"
   },
   {
-    "id": 8267,
-    "name": "柴战士太郎",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 8268,
     "name": "疾速之王☆骷髅火焰",
     "phash": "fe0c7e1d132397651b5d6d566639b25d9c186e9d2edd3e8d1cf6ed37db0cd0cc",
@@ -27621,6 +27543,12 @@
     "id": 9071,
     "name": "幻影－英雄 投毒者",
     "phash": "f61ae5507f70be689c14ae9dbd5dd830386c185950db4b8f6d0d644536cc33ae",
+    "card_type": "standard"
+  },
+  {
+    "id": 9072,
+    "name": "假面－英雄 暮鸦",
+    "phash": "f3561344076c8e6c8f3d07370b1d1b06850d0d0a671b27332f271f4f1f0e3369",
     "card_type": "standard"
   },
   {
@@ -42924,12 +42852,6 @@
     "card_type": "standard"
   },
   {
-    "id": 11738,
-    "name": "共鸣振动",
-    "phash": "7f033d433ec217561b27230f241e343706361a650326071e06b2e1e9379112c6",
-    "card_type": "standard"
-  },
-  {
     "id": 11739,
     "name": "灵摆显现",
     "phash": "6904d900124173067307231a2b26b34e239b236a4bd84b384f32cf70c7ece3c8",
@@ -58152,42 +58074,6 @@
     "card_type": "standard"
   },
   {
-    "id": 14365,
-    "name": "青眼究极亚龙",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
-    "id": 14366,
-    "name": "黑混沌之魔导・极限",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
-    "id": 14367,
-    "name": "守护神 艾克佐迪亚",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
-    "id": 14368,
-    "name": "守护神官 玛娜",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
-    "id": 14369,
-    "name": "真红眼亚黑龙",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
-    "id": 14370,
-    "name": "新帝王翔风龙",
-    "phash": "000000004002b004cc20dc22bd06d8803b6127307332f0d0c10c200200000000",
-    "card_type": "standard"
-  },
-  {
     "id": 14371,
     "name": "Sin 十字",
     "phash": "b2c4af66e436a11dc70e0f03db06b90afe02bb045d4b0f07473d677141cd4875",
@@ -72264,12 +72150,6 @@
     "card_type": "standard"
   },
   {
-    "id": 18145,
-    "name": "Anotherverse Dragon",
-    "phash": "cb608321c73363325cea59e173d0b8c4b0666425ca45e92cf912f67bf714ae85",
-    "card_type": "standard"
-  },
-  {
     "id": 18146,
     "name": "光子皇帝",
     "phash": "d252db31ec047a86338ae11cf63417a11b1519255aa5e184e1c8458a6c9b9cb9",
@@ -78696,12 +78576,6 @@
     "card_type": "standard"
   },
   {
-    "id": 20557,
-    "name": "骄傲与灵魂之究极龙",
-    "phash": "070f3313233b268bb20ada887a205a24d686069e969e2c4e1fc6439e4d88fcc1",
-    "card_type": "standard"
-  },
-  {
     "id": 20567,
     "name": "阿尔白斯之落胤",
     "phash": "667db22eb6373a1349dcc99e86cb8c668f2c671eb3b632e61aeb487445fa3fda",
@@ -79545,12 +79419,6 @@
     "id": 20817,
     "name": "水晶机巧・晶簇",
     "phash": "c9c89b5376321b729d3b8d318d97af99cf33d8d2585b5235661ed2ca5c5c1d8e",
-    "card_type": "standard"
-  },
-  {
-    "id": 20818,
-    "name": "团结与羁绊的超魔导剑士",
-    "phash": "33a0c748870cc726c21cc61d9697cc2ae69967b361f1759ab119f849249966c9",
     "card_type": "standard"
   },
   {
@@ -80433,12 +80301,6 @@
     "id": 21217,
     "name": "绑架",
     "phash": "0b63477217625b60c32027389f7397e5dff48fe08fda9f9a9c9c9f193b313f33",
-    "card_type": "standard"
-  },
-  {
-    "id": 21218,
-    "name": "超究极魔导龙王",
-    "phash": "c783e711cf8337cb1bcfcd988b782fb2432a376af478b466ddca898b6b256871",
     "card_type": "standard"
   },
   {
@@ -81426,12 +81288,6 @@
     "card_type": "standard"
   },
   {
-    "id": 21618,
-    "name": "异宇宙战煌",
-    "phash": "1bc757c8db8ceb37c1665966a846e6ac9f1c99288c398775466646cc74e8f6e8",
-    "card_type": "standard"
-  },
-  {
     "id": 21620,
     "name": "抽牌面包",
     "phash": "8ad439979c8ee7183331d63dcd98b496be225330e338633db292b9209cc59696",
@@ -81822,6 +81678,12 @@
     "card_type": "standard"
   },
   {
+    "id": 21792,
+    "name": "教导之雷霆 芙露露多丽丝",
+    "phash": "eb905d342b6c66c645ce337a1bab314c9b588b3c926d0bcca4bcf57ccca968a7",
+    "card_type": "standard"
+  },
+  {
     "id": 21793,
     "name": "蹴神－VARefar",
     "phash": "af368c199c9109c90bfac67884cc994d25cd2ccd2625268d26ad3c4c23fc6fb9",
@@ -81891,6 +81753,12 @@
     "id": 21804,
     "name": "DDD 创始王克洛维斯",
     "phash": "1a069b34bf389b52abe1ab6ba332850fa726932f89676336f234333a3b123307",
+    "card_type": "standard"
+  },
+  {
+    "id": 21805,
+    "name": "黑破灭蔷薇龙",
+    "phash": "5a196b242f13ce186c943dc67b663c33923b63819ad147c072e033f991791894",
     "card_type": "standard"
   },
   {
@@ -82218,6 +82086,12 @@
     "card_type": "standard"
   },
   {
+    "id": 21936,
+    "name": "百臂无形神 迦乌撒",
+    "phash": "adaef690d5d4d32cf352b552d78c4a2531621b065c277e5b374a114e64a27429",
+    "card_type": "standard"
+  },
+  {
     "id": 21937,
     "name": "百臂无形神 慑挪",
     "phash": "7f033f019e004f18a70ca719139f369e67869c6c5e4c56ae3326365612db6b9c",
@@ -82278,6 +82152,18 @@
     "card_type": "pendulum"
   },
   {
+    "id": 21947,
+    "name": "纠罪巧－诈狐 Astaγ.PIXIEA",
+    "phash": "dd82d782c256cb46632175b35c225c269c3b3e896c8dac459d73237bb051a052",
+    "card_type": "pendulum"
+  },
+  {
+    "id": 21948,
+    "name": "纠罪巧－惧鲸 Atoriϝ.MAR",
+    "phash": "fb42fb52ec716c3059628531a590e5586874632ce14ce436646b62d3db84bb01",
+    "card_type": "pendulum"
+  },
+  {
     "id": 21949,
     "name": "纠罪巧－嗜蝎 Archaη.TAIL",
     "phash": "7543fec5bc85ac00ec14ec3c67316d65cf7cbd37bc356e3d582e522e9d016d13",
@@ -82329,6 +82215,18 @@
     "id": 21957,
     "name": "杀手旋律・造轨者",
     "phash": "65d433df96cdc7c9b66db6749c302dbb2139c34c8b49931d84791c8d350da671",
+    "card_type": "standard"
+  },
+  {
+    "id": 21958,
+    "name": "杀手旋律・重混",
+    "phash": "cd4869502989b18e714e0b65cb79c5bc96703a526c5acccc89d2ab3227792cc3",
+    "card_type": "standard"
+  },
+  {
+    "id": 21959,
+    "name": "杀手旋律・赤印",
+    "phash": "cd10e1c96fd91a6c526c915dabf12593cc9ccccc268d32a7b1e4796045314db1",
     "card_type": "standard"
   },
   {
@@ -83196,24 +83094,6 @@
     "card_type": "standard"
   },
   {
-    "id": 22313,
-    "name": "我我我幻象",
-    "phash": "1f9f9fcb8fc7edcffb697fe63ccd8fdc6f387602d8c46dfc63be67f4c4a1c307",
-    "card_type": "standard"
-  },
-  {
-    "id": 22314,
-    "name": "我我我逃脱剧",
-    "phash": "e3083100c7000504090019001b040b011320672007400f204f8fbf539f722d64",
-    "card_type": "standard"
-  },
-  {
-    "id": 22315,
-    "name": "永远之绊",
-    "phash": "a10cb938bb7159cb78927c24bc64b8557065f580fa017d417c097f0237065f06",
-    "card_type": "standard"
-  },
-  {
     "id": 22316,
     "name": "紫毒之茨牙",
     "phash": "b298330a8eb4a8ccbb1d0f1a55223466fd42ef926f036749ec49d212b62334ab",
@@ -83721,12 +83601,6 @@
     "id": 22556,
     "name": "妖精传姬－猫巫婆",
     "phash": "a89c66b10b6b2ccd2de9374da7148738373467e46732f3d86399636696da83e9",
-    "card_type": "standard"
-  },
-  {
-    "id": 22557,
-    "name": "黑智天至 伊莉丝菲尔",
-    "phash": "f38868113be34fc347e5660e320c0ce54e86ee8c288db4a435e6dc519ec1b5c7",
     "card_type": "standard"
   },
   {
@@ -84786,12 +84660,6 @@
     "card_type": "standard"
   },
   {
-    "id": 23012,
-    "name": "超电导闪辉 等离子风暴",
-    "phash": "0947a3128119645a3453b9c3ede378a11c744f26139d13650c338499c258616c",
-    "card_type": "standard"
-  },
-  {
     "id": 23013,
     "name": "夏",
     "phash": "1d029f302f301f391e31ba2cf13467321f605cd00d191b6135c933431b0c0f7c",
@@ -84873,18 +84741,6 @@
     "id": 23026,
     "name": "呜呼落穴",
     "phash": "446e66ef2379173a55cd4b2d564dca4458cd898443eea325939ac6c67cbc8936",
-    "card_type": "standard"
-  },
-  {
-    "id": 23027,
-    "name": "车道管制",
-    "phash": "6d536d66ed46d94cfd188c94e0f6653b6372a635b414ba0c8d0dc60107904926",
-    "card_type": "standard"
-  },
-  {
-    "id": 23028,
-    "name": "溯时的穿光",
-    "phash": "4daecb7a6d1b4e9e0fdb8dd32f45afb06fda2e599e0b1e835c639949db8c1e64",
     "card_type": "standard"
   },
   {
@@ -85239,54 +85095,6 @@
     "id": 30019,
     "name": "编号107 银河眼时空龙",
     "phash": "5e96f242ef86f733e4b9ea7841eda85da71c27589cf8edb2c736c336cd6564c9",
-    "card_type": "standard"
-  },
-  {
-    "id": 30047,
-    "name": "假面－英雄 暮鸦",
-    "phash": "f3561344076c8e6c8f3d07370b1d1b06850d0d0a671b27332f271f4f1f0e3369",
-    "card_type": "standard"
-  },
-  {
-    "id": 30051,
-    "name": "黑破灭蔷薇龙",
-    "phash": "5a196b242f13ce186c943dc67b663c33923b63819ad147c072e033f991791894",
-    "card_type": "standard"
-  },
-  {
-    "id": 30054,
-    "name": "教导之雷霆 芙露露多丽丝",
-    "phash": "eb905d342b6c66c645ce337a1bab314c9b588b3c926d0bcca4bcf57ccca968a7",
-    "card_type": "standard"
-  },
-  {
-    "id": 30055,
-    "name": "百臂无形神 迦乌撒",
-    "phash": "adaef690d5d4d32cf352b552d78c4a2531621b065c277e5b374a114e64a27429",
-    "card_type": "standard"
-  },
-  {
-    "id": 30056,
-    "name": "纠罪巧－惧鲸 Atoriϝ.MAR",
-    "phash": "fb42fb52ec716c3059628531a590e5586874632ce14ce436646b62d3db84bb01",
-    "card_type": "pendulum"
-  },
-  {
-    "id": 30057,
-    "name": "纠罪巧－诈狐 Astaγ.PIXIEA",
-    "phash": "dd82d782c256cb46632175b35c225c269c3b3e896c8dac459d73237bb051a052",
-    "card_type": "pendulum"
-  },
-  {
-    "id": 30058,
-    "name": "杀手旋律・赤印",
-    "phash": "cd10e1c96fd91a6c526c915dabf12593cc9ccccc268d32a7b1e4796045314db1",
-    "card_type": "standard"
-  },
-  {
-    "id": 30059,
-    "name": "杀手旋律・重混",
-    "phash": "cd4869502989b18e714e0b65cb79c5bc96703a526c5acccc89d2ab3227792cc3",
     "card_type": "standard"
   }
 ]

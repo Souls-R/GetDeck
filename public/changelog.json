@@ -171,7 +171,7 @@
           "name": "扑通通梅尔菲时间"
         }
       ],
-      "total_cards": 14215,
+      "total_cards": 14183,
       "added_count": 29,
       "updated_count": 12
     },
@@ -201,7 +201,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14186,
+      "total_cards": 14154,
       "added_count": 5,
       "updated_count": 0
     },
@@ -368,7 +368,7 @@
           "name": "护石庭园"
         }
       ],
-      "total_cards": 14182,
+      "total_cards": 14150,
       "added_count": 20,
       "updated_count": 19
     },
@@ -423,7 +423,7 @@
           "name": "超元特防队 暗夜屠杀者"
         }
       ],
-      "total_cards": 14162,
+      "total_cards": 14130,
       "added_count": 9,
       "updated_count": 2
     },
@@ -550,38 +550,6 @@
         {
           "id": 30019,
           "name": "编号107 银河眼时空龙"
-        },
-        {
-          "id": 30047,
-          "name": "假面－英雄 暮鸦"
-        },
-        {
-          "id": 30051,
-          "name": "黑破灭蔷薇龙"
-        },
-        {
-          "id": 30054,
-          "name": "教导之雷霆 芙露露多丽丝"
-        },
-        {
-          "id": 30055,
-          "name": "百臂无形神 迦乌撒"
-        },
-        {
-          "id": 30056,
-          "name": "纠罪巧－惧鲸 Atoriϝ.MAR"
-        },
-        {
-          "id": 30057,
-          "name": "纠罪巧－诈狐 Astaγ.PIXIEA"
-        },
-        {
-          "id": 30058,
-          "name": "杀手旋律・赤印"
-        },
-        {
-          "id": 30059,
-          "name": "杀手旋律・重混"
         }
       ],
       "updated_cards": [
@@ -718,8 +686,8 @@
           "name": "魔女工艺掌门・大魔女桑德里永"
         }
       ],
-      "total_cards": 14153,
-      "added_count": 38,
+      "total_cards": 14121,
+      "added_count": 30,
       "updated_count": 33
     },
     {
@@ -744,7 +712,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14130,
+      "total_cards": 14098,
       "added_count": 4,
       "updated_count": 0
     },
@@ -782,7 +750,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14127,
+      "total_cards": 14095,
       "added_count": 7,
       "updated_count": 0
     },
@@ -953,7 +921,7 @@
           "name": "魔法名－“洛萨门蒂”新世界的开始"
         }
       ],
-      "total_cards": 14120,
+      "total_cards": 14088,
       "added_count": 14,
       "updated_count": 26
     },
@@ -971,7 +939,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14108,
+      "total_cards": 14076,
       "added_count": 2,
       "updated_count": 0
     },
@@ -993,7 +961,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14106,
+      "total_cards": 14074,
       "added_count": 3,
       "updated_count": 0
     },
@@ -1208,7 +1176,7 @@
           "name": "小丑戏帮《终演》"
         }
       ],
-      "total_cards": 14107,
+      "total_cards": 14075,
       "added_count": 25,
       "updated_count": 26
     },
@@ -1226,7 +1194,7 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14082,
+      "total_cards": 14050,
       "added_count": 2,
       "updated_count": 0
     },
@@ -1234,46 +1202,6 @@
       "version": "20260819",
       "sync_date": "2026-08-19T09:01:41Z",
       "added_cards": [
-        {
-          "id": 4344,
-          "name": "梦幻的咖喱"
-        },
-        {
-          "id": 4355,
-          "name": "六芒星之咒缚"
-        },
-        {
-          "id": 4867,
-          "name": "融合"
-        },
-        {
-          "id": 5165,
-          "name": "黑魔导"
-        },
-        {
-          "id": 5275,
-          "name": "诱饵娃娃"
-        },
-        {
-          "id": 5280,
-          "name": "灵魂消灭"
-        },
-        {
-          "id": 5392,
-          "name": "天变地异"
-        },
-        {
-          "id": 5494,
-          "name": "谜题"
-        },
-        {
-          "id": 5629,
-          "name": "二重魔法"
-        },
-        {
-          "id": 6276,
-          "name": "杆位"
-        },
         {
           "id": 6627,
           "name": "学习妖精"
@@ -1287,72 +1215,12 @@
           "name": "武装转生"
         },
         {
-          "id": 6715,
-          "name": "战场的惨剧"
-        },
-        {
-          "id": 6989,
-          "name": "元素－英雄 天空新宇侠"
-        },
-        {
           "id": 7513,
           "name": "剧毒蝮蛇"
         },
         {
-          "id": 8267,
-          "name": "柴战士太郎"
-        },
-        {
-          "id": 11738,
-          "name": "共鸣振动"
-        },
-        {
-          "id": 14365,
-          "name": "青眼究极亚龙"
-        },
-        {
-          "id": 14366,
-          "name": "黑混沌之魔导・极限"
-        },
-        {
-          "id": 14367,
-          "name": "守护神 艾克佐迪亚"
-        },
-        {
-          "id": 14368,
-          "name": "守护神官 玛娜"
-        },
-        {
-          "id": 14369,
-          "name": "真红眼亚黑龙"
-        },
-        {
-          "id": 14370,
-          "name": "新帝王翔风龙"
-        },
-        {
-          "id": 18145,
-          "name": "Anotherverse Dragon"
-        },
-        {
-          "id": 20557,
-          "name": "骄傲与灵魂之究极龙"
-        },
-        {
-          "id": 20818,
-          "name": "团结与羁绊的超魔导剑士"
-        },
-        {
           "id": 21170,
           "name": "大脑控制者"
-        },
-        {
-          "id": 21218,
-          "name": "超究极魔导龙王"
-        },
-        {
-          "id": 21618,
-          "name": "异宇宙战煌"
         },
         {
           "id": 22171,
@@ -1381,18 +1249,6 @@
         {
           "id": 22312,
           "name": "王者的鼓动"
-        },
-        {
-          "id": 22313,
-          "name": "我我我幻象"
-        },
-        {
-          "id": 22314,
-          "name": "我我我逃脱剧"
-        },
-        {
-          "id": 22315,
-          "name": "永远之绊"
         },
         {
           "id": 22354,
@@ -1477,10 +1333,6 @@
         {
           "id": 22555,
           "name": "小丑戏帮 德比鲁兹"
-        },
-        {
-          "id": 22557,
-          "name": "黑智天至 伊莉丝菲尔"
         },
         {
           "id": 22559,
@@ -1636,8 +1488,8 @@
         }
       ],
       "updated_cards": [],
-      "total_cards": 14080,
-      "added_count": 166,
+      "total_cards": 14048,
+      "added_count": 134,
       "updated_count": 0
     },
     {
