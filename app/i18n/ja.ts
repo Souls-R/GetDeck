@@ -55,8 +55,10 @@ const ja: Translations = {
     techStackLabel: '最新のWeb技術で構築',
     footerCopyright: '© 2026 GetDeck. オープンソースプロジェクト、MITライセンス。',
     ydkModalTitle: 'YDKテキストを貼り付け',
-    ydkModalHint: '下のボックスにYDKファイルの内容を貼り付けてください',
+    ydkModalHint: '下のボックスにYDK内容を貼り付けるか、.ydkファイルを選択してください',
     ydkImport: 'デッキをインポート',
+    readClipboard: 'クリップボードから貼付',
+    selectYdkFile: '.ydkファイルを選択',
     dropOverlay: 'ドロップしてファイルをアップロード',
   },
   sidebar: {

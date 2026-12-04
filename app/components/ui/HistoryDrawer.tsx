@@ -165,7 +165,7 @@ export default function HistoryDrawer({ isOpen, onClose, onLoadHistory, onHistor
             />
 
             {/* 抽屉内容 */}
-            <div className="relative w-full sm:w-[720px] lg:w-[900px] sm:max-w-[90vw] max-h-[85vh] sm:max-h-[85vh] bg-(--card-bg) sm:rounded-2xl rounded-t-2xl shadow-2xl border border-(--card-border) flex flex-col animate-slide-up sm:animate-scale-in">
+            <div className="relative w-full sm:w-[720px] lg:w-[900px] sm:max-w-[90vw] max-h-[82dvh] sm:max-h-[85dvh] bg-(--card-bg) sm:rounded-2xl rounded-t-2xl shadow-2xl border border-(--card-border) flex flex-col animate-slide-up sm:animate-scale-in">
                 {/* 头部 */}
                 <div className="flex items-center justify-between px-4 py-3 border-b border-(--card-border) shrink-0">
                     <div className="flex items-baseline gap-2">

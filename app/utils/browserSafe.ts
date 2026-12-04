@@ -1,3 +1,10 @@
+export function isAppleTouchDevice(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+}
+
 export function safeGetStorage(key: string): string | null {
     if (typeof window === 'undefined') return null;
     try {

@@ -55,8 +55,10 @@ const en: Translations = {
     techStackLabel: 'Built with modern web technologies and love',
     footerCopyright: '© 2026 GetDeck. Open source project, MIT License.',
     ydkModalTitle: 'Paste YDK Text',
-    ydkModalHint: 'Paste YDK file content in the box below',
+    ydkModalHint: 'Paste YDK content below or choose a .ydk file directly',
     ydkImport: 'Import Deck',
+    readClipboard: 'Paste Clipboard',
+    selectYdkFile: 'Select .ydk File',
     dropOverlay: 'Release to upload file',
   },
   sidebar: {

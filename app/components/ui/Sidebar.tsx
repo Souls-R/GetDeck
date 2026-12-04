@@ -110,7 +110,7 @@ export default function Sidebar({
     const currentMatch = selectedCard?.matches?.[selectedCard.selectedMatchIndex];
 
     return (
-        <div className="w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden">
+        <div className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden">
             {/* Search panel */}
             {searchMode && (
                 <CardSearchPanel

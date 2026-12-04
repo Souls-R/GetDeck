@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic';
 import { useRecognition } from '../hooks/useRecognition';
 import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
-import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck } from '../utils/cardApi';
+import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword } from '../utils/cardApi';
+import { isAppleTouchDevice } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
@@ -37,9 +38,9 @@ const loadImage = (file: File): Promise<HTMLImageElement> => {
     });
 };
 
-// 解析 YDK 文本
+// 解析 YDK 文本（自动归一化前导零卡密，如 00423585 -> 423585）
 const parseYdk = (text: string): { main: string[]; extra: string[] } => {
-    const lines = text.split('\n').map(l => l.trim());
+    const lines = text.split(/\r?\n/).map(l => l.trim());
     const main: string[] = [];
     const extra: string[] = [];
     let section: 'main' | 'extra' | 'side' | null = null;
@@ -49,9 +50,10 @@ const parseYdk = (text: string): { main: string[]; extra: string[] } => {
         if (line === '#extra') { section = 'extra'; continue; }
         if (line === '!side') { section = 'side'; continue; }
         if (section === 'side') continue; // 忽略 side deck
-        if (/^\d+$/.test(line)) {
-            if (section === 'extra') extra.push(line);
-            else if (section === 'main') main.push(line);
+        const normPw = normalizeYdkPassword(line);
+        if (normPw) {
+            if (section === 'extra') extra.push(normPw);
+            else if (section === 'main') main.push(normPw);
         }
     }
     return { main, extra };
@@ -111,7 +113,12 @@ export default function DeckRecognizer() {
     const [forcePendulumMode, setForcePendulumMode] = useState(false);
     const [selectedCardArtwork, setSelectedCardArtwork] = useState<string | null>(null);
     const [uploadedImage, setUploadedImage] = useState<HTMLImageElement | null>(null);
+    const [appleTouch, setAppleTouch] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        setAppleTouch(isAppleTouchDevice());
+    }, []);
 
     // 移动端抽屉状态
     const [showMobileDrawer, setShowMobileDrawer] = useState(false);
@@ -1354,10 +1361,23 @@ export default function DeckRecognizer() {
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
-                accept="image/*"
-                onChange={(e) => {
+                accept={appleTouch ? undefined : 'image/*,.ydk'}
+                onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) handleFile(file);
+                    e.target.value = '';
+                    if (!file) return;
+                    if (file.name.toLowerCase().endsWith('.ydk')) {
+                        handleYdkImport(await file.text());
+                        return;
+                    }
+                    if (!file.type.startsWith('image/') && file.size > 0 && file.size < 256 * 1024) {
+                        const text = await file.text();
+                        if (isYdkText(text)) {
+                            handleYdkImport(text);
+                            return;
+                        }
+                    }
+                    handleFile(file);
                 }}
             />
 

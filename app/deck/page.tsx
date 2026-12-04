@@ -437,7 +437,7 @@ function DeckContent() {
     });
 
     return (
-        <div className="h-screen flex flex-col bg-[var(--background)] overflow-hidden">
+        <div className="h-dvh flex flex-col bg-[var(--background)] overflow-hidden">
             {/* Header */}
             <header className="h-14 border-b border-[var(--card-border)] bg-[var(--card-bg)] flex items-center justify-between px-4 shrink-0">
                 <div className="flex items-center gap-4">

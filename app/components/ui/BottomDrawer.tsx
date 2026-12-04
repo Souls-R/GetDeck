@@ -9,12 +9,26 @@ interface BottomDrawerProps {
     enableHorizontalSwipe?: boolean;
 }
 
+function findScrollableAncestor(target: EventTarget | null, stopAt: HTMLElement | null): HTMLElement | null {
+    let el = target instanceof HTMLElement ? target : null;
+    while (el && el !== stopAt) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+            const overflowY = window.getComputedStyle(el).overflowY;
+            if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
+                return el;
+            }
+        }
+        el = el.parentElement;
+    }
+    return null;
+}
+
 export default function BottomDrawer({
     isOpen,
     onClose,
     title,
     children,
-    maxHeight = '70vh',
+    maxHeight = '75dvh',
     enableHorizontalSwipe = false
 }: BottomDrawerProps) {
     const [isAnimating, setIsAnimating] = useState(false);
@@ -26,6 +40,8 @@ export default function BottomDrawer({
     const startX = useRef(0);
     const currentY = useRef(0);
     const canDragClose = useRef(false);
+    const startedOnHandleRef = useRef(false);
+    const activeScrollerRef = useRef<HTMLElement | null>(null);
     const isClosingByDragRef = useRef(false);
 
     // 手势方向判断
@@ -65,8 +81,13 @@ export default function BottomDrawer({
         gestureDirection.current = null;
         hasDecidedDirection.current = false;
 
-        const content = contentRef.current;
-        canDragClose.current = !content || content.scrollTop <= 0;
+        const targetEl = e.target instanceof Element ? e.target : null;
+        const fromHandle = !!targetEl?.closest('[data-drawer-handle="true"]');
+        startedOnHandleRef.current = fromHandle;
+
+        const scroller = fromHandle ? null : (findScrollableAncestor(e.target, drawerRef.current) || contentRef.current);
+        activeScrollerRef.current = scroller;
+        canDragClose.current = fromHandle || !scroller || scroller.scrollTop <= 0;
     };
 
     const handleTouchMove = (e: React.TouchEvent) => {
@@ -93,6 +114,18 @@ export default function BottomDrawer({
         // 只处理垂直方向的下拉关闭
         if (gestureDirection.current !== 'vertical') {
             return;
+        }
+
+        if (!startedOnHandleRef.current) {
+            const scroller = activeScrollerRef.current;
+            if ((scroller && scroller.scrollTop > 0) || deltaY < -5) {
+                canDragClose.current = false;
+                if (currentY.current > 0 && drawerRef.current) {
+                    currentY.current = 0;
+                    drawerRef.current.style.transform = '';
+                }
+                return;
+            }
         }
 
         if (!canDragClose.current) return;
@@ -168,19 +201,19 @@ export default function BottomDrawer({
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
             >
-                <div className="flex justify-center pt-3 pb-2">
+                <div data-drawer-handle="true" className="flex justify-center pt-3 pb-2 touch-none">
                     <div className="w-10 h-1 rounded-full bg-[var(--foreground-muted)]/30" />
                 </div>
 
                 {title && (
-                    <div className="px-4 pb-3 border-b border-[var(--card-border)]">
+                    <div data-drawer-handle="true" className="px-4 pb-3 border-b border-[var(--card-border)]">
                         <h3 className="text-lg font-semibold text-[var(--foreground)]">{title}</h3>
                     </div>
                 )}
 
                 <div
                     ref={contentRef}
-                    className="overflow-y-auto custom-scrollbar"
+                    className="overflow-y-auto overscroll-contain custom-scrollbar pb-[max(0.75rem,env(safe-area-inset-bottom))]"
                     style={{ maxHeight: `calc(${maxHeight} - 60px)` }}
                 >
                     {children}

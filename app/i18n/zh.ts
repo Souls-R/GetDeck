@@ -53,8 +53,10 @@ const zh = {
     techStackLabel: '基于现代 Web 技术与爱构建',
     footerCopyright: '© 2026 GetDeck. 开源项目，使用 MIT 协议。',
     ydkModalTitle: '粘贴 YDK 文本',
-    ydkModalHint: '请在下方框内粘贴 YDK 文件内容',
+    ydkModalHint: '请在下方框内粘贴 YDK 文件内容，或直接选择 .ydk 文件',
     ydkImport: '导入卡组',
+    readClipboard: '读取剪贴板',
+    selectYdkFile: '选择 .ydk 文件',
     dropOverlay: '松开以上传文件',
   },
   sidebar: {

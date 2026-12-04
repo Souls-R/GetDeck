@@ -104,7 +104,7 @@ export default function FloatingToolbar({
     };
 
     return (
-        <div className="fixed bottom-6 left-0 right-0 flex justify-center lg:pr-[400px] z-50 animate-slide-up-toolbar-v2 pointer-events-none transition-all duration-300 ease-out">
+        <div className="fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] left-0 right-0 flex justify-center md:pr-[340px] lg:pr-[400px] z-50 animate-slide-up-toolbar-v2 pointer-events-none transition-all duration-300 ease-out">
             {/* Toolbar */}
             <div className="flex items-center gap-1 px-2 py-2 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xl pointer-events-auto">
                 {/* Crop */}

@@ -47,6 +47,20 @@ interface MobileCardDrawerProps {
     onAddCard?: (searchResult: SearchResult) => void;
 }
 
+function findScrollableAncestor(target: EventTarget | null, stopAt: HTMLElement | null): HTMLElement | null {
+    let el = target instanceof HTMLElement ? target : null;
+    while (el && el !== stopAt) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+            const overflowY = window.getComputedStyle(el).overflowY;
+            if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
+                return el;
+            }
+        }
+        el = el.parentElement;
+    }
+    return null;
+}
+
 // 格式化卡片描述文字
 function formatCardDesc(desc: string): string {
     if (!desc) return '';
@@ -129,11 +143,11 @@ export default function MobileCardDrawer({
     // 窥视状态：从画布进入时先显示30vh，触摸后展开到80vh
     const [isPeeking, setIsPeeking] = useState(false);
 
-    // 高度计算
+    // 高度计算：使用 dvh 避免 iOS Safari 地址栏/底栏把顶部「卡组码」按钮挤出屏幕
     const getDrawerHeight = () => {
-        if (currentEntryPoint === 'list') return '92vh';
-        if (isPeeking) return '35vh';
-        return '80vh';
+        if (currentEntryPoint === 'list') return '82dvh';
+        if (isPeeking) return '35dvh';
+        return '78dvh';
     };
     const drawerHeight = getDrawerHeight();
 
@@ -145,6 +159,8 @@ export default function MobileCardDrawer({
     const startX = useRef(0);
     const currentY = useRef(0);
     const canDragClose = useRef(false);
+    const startedOnHandleRef = useRef(false);
+    const activeScrollerRef = useRef<HTMLElement | null>(null);
     const isClosingByDragRef = useRef(false);
     const gestureDirection = useRef<'horizontal' | 'vertical' | null>(null);
     const hasDecidedDirection = useRef(false);
@@ -340,8 +356,13 @@ export default function MobileCardDrawer({
         gestureDirection.current = null;
         hasDecidedDirection.current = false;
 
-        const content = contentRef.current;
-        canDragClose.current = !content || content.scrollTop <= 0;
+        const targetEl = e.target instanceof Element ? e.target : null;
+        const fromHandle = !!targetEl?.closest('[data-drawer-handle="true"]');
+        startedOnHandleRef.current = fromHandle;
+
+        const scroller = fromHandle ? null : findScrollableAncestor(e.target, contentRef.current);
+        activeScrollerRef.current = scroller;
+        canDragClose.current = fromHandle || !scroller || scroller.scrollTop <= 0;
     };
 
     const handleTouchMove = (e: React.TouchEvent) => {
@@ -365,6 +386,19 @@ export default function MobileCardDrawer({
 
         if (gestureDirection.current !== 'vertical') {
             return;
+        }
+
+        // 在滚动列表内部：一旦用户向下滚动内容或列表不在顶部，锁定为列表滚动，禁止误触发下拉关闭
+        if (!startedOnHandleRef.current) {
+            const scroller = activeScrollerRef.current;
+            if ((scroller && scroller.scrollTop > 0) || deltaY < -5) {
+                canDragClose.current = false;
+                if (currentY.current > 0 && drawerRef.current) {
+                    currentY.current = 0;
+                    drawerRef.current.style.transform = '';
+                }
+                return;
+            }
         }
 
         if (!canDragClose.current) return;
@@ -435,7 +469,7 @@ export default function MobileCardDrawer({
         const info = match ? getCardInfo(match.name) : null;
 
         return (
-            <div className="p-4 space-y-4">
+            <div className="p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 {info && (
                     <div className="space-y-4">
                         <div className="w-full rounded-xl overflow-visible">
@@ -505,11 +539,12 @@ export default function MobileCardDrawer({
             {/* 抽屉主体 */}
             <div
                 ref={drawerRef}
-                className={`absolute bottom-0 left-0 right-0 bg-[var(--card-bg)] rounded-t-2xl shadow-2xl pointer-events-auto ${
+                className={`absolute bottom-0 left-0 right-0 flex flex-col bg-[var(--card-bg)] rounded-t-2xl shadow-2xl pointer-events-auto ${
                     isClosingByDragRef.current ? '' : 'transition-[transform,height] duration-250 ease-out'
                 } ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 style={{ 
-                    height: drawerHeight, 
+                    height: drawerHeight,
+                    maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 48px)',
                     willChange: 'transform, height',
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden'
@@ -519,15 +554,14 @@ export default function MobileCardDrawer({
                 onTouchEnd={handleTouchEnd}
             >
                 {/* 拖拽指示条 */}
-                <div className="flex justify-center pt-3 pb-2">
+                <div data-drawer-handle="true" className="flex justify-center pt-3 pb-2 shrink-0 touch-none">
                     <div className="w-10 h-1 rounded-full bg-[var(--foreground-muted)]/30" />
                 </div>
 
                 {/* 内容区域 */}
                 <div
                     ref={contentRef}
-                    className="overflow-hidden transition-[height] duration-250 ease-out"
-                    style={{ height: `calc(${drawerHeight} - 44px)` }}
+                    className="flex-1 min-h-0 overflow-hidden"
                 >
                     {/* 视图容器 - 用于切换动画 */}
                     <div className="relative w-full h-full">
@@ -571,7 +605,7 @@ export default function MobileCardDrawer({
             </div>
 
             {/* Search panel as BottomDrawer */}
-            <BottomDrawer isOpen={!!searchMode} onClose={() => setSearchMode(null)} maxHeight="80vh">
+            <BottomDrawer isOpen={!!searchMode} onClose={() => setSearchMode(null)} maxHeight="78dvh">
                 {searchMode && (
                     <CardSearchPanel
                         mode={searchMode}
@@ -622,7 +656,7 @@ export default function MobileCardDrawer({
                 {processingStage === 'done' && (
                     <div className="flex flex-col h-full">
                         {/* 头部统计 */}
-                        <div className="p-4 border-b border-(--card-border) bg-gradient-card shrink-0">
+                        <div data-drawer-handle="true" className="p-4 border-b border-(--card-border) bg-gradient-card shrink-0">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow">
@@ -720,7 +754,7 @@ export default function MobileCardDrawer({
                         </div>
 
                         {/* 卡片列表 */}
-                        <div ref={cardListScrollRef} onScroll={handleScroll} className="p-2 space-y-1 overflow-y-auto flex-1">
+                        <div ref={cardListScrollRef} onScroll={handleScroll} className="p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-1 overflow-y-auto overscroll-contain flex-1">
                             {cardGroups.map((group, groupIndex) => (
                                 <button
                                     key={groupIndex}
@@ -795,7 +829,7 @@ export default function MobileCardDrawer({
         return (
             <div className="flex flex-col h-full">
                 {/* 固定头部 */}
-                <div className="flex-shrink-0 p-4 border-b border-[var(--card-border)] bg-gradient-card">
+                <div data-drawer-handle="true" className="flex-shrink-0 p-4 border-b border-[var(--card-border)] bg-gradient-card">
                     <div className="flex items-center justify-between gap-3 mb-2">
                         {/* 返回按钮（仅从列表进入时显示） */}
                         {currentEntryPoint === 'list' && (

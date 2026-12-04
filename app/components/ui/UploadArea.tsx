@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import Changelog from './Changelog';
 import { apiUrl } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
+import { isAppleTouchDevice } from '@/app/utils/browserSafe';
 import LanguageSwitcher from './LanguageSwitcher';
 
 interface UploadAreaProps {
@@ -17,10 +18,16 @@ interface UploadAreaProps {
 export default function UploadArea({ isInitializing, modelDownloadProgress, onFileSelect, onYdkImport, onHistoryClick, onQuickStart, historyCount = 0 }: UploadAreaProps) {
     const { t } = useTranslation();
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const ydkFileInputRef = useRef<HTMLInputElement>(null);
     const [isDragOver, setIsDragOver] = useState(false);
     const [deckCount, setDeckCount] = useState<number | null>(null);
     const [showYdkModal, setShowYdkModal] = useState(false);
     const [ydkText, setYdkText] = useState('');
+    const [appleTouch, setAppleTouch] = useState(false);
+
+    useEffect(() => {
+        setAppleTouch(isAppleTouchDevice());
+    }, []);
 
     useEffect(() => {
         fetch(`${apiUrl}/stats`)
@@ -43,27 +50,61 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
         setIsDragOver(false);
     };
 
+    const handlePickedFile = async (file: File) => {
+        if (onYdkImport) {
+            const lower = file.name.toLowerCase();
+            if (lower.endsWith('.ydk')) {
+                const text = await file.text();
+                onYdkImport(text);
+                return;
+            }
+            if (!file.type.startsWith('image/') && file.size > 0 && file.size < 256 * 1024) {
+                const text = await file.text();
+                if (text.includes('#main') || text.includes('#extra')) {
+                    onYdkImport(text);
+                    return;
+                }
+            }
+        }
+        onFileSelect(file);
+    };
+
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
         setIsDragOver(false);
         const file = e.dataTransfer.files[0];
         if (!file) return;
-
-        // 检查是否为 YDK 文件
-        if (file.name.endsWith('.ydk') && onYdkImport) {
-            file.text().then(text => onYdkImport(text));
-            return;
-        }
-
-        if (file.type.startsWith('image/')) {
-            onFileSelect(file);
-        }
+        void handlePickedFile(file);
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (file) {
-            onFileSelect(file);
+            void handlePickedFile(file);
+        }
+    };
+
+    const handleYdkFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const text = await file.text();
+        if ((text.includes('#main') || text.includes('#extra')) && onYdkImport) {
+            onYdkImport(text);
+            setShowYdkModal(false);
+            setYdkText('');
+        } else {
+            setYdkText(text);
+        }
+    };
+
+    const handleReadClipboard = async () => {
+        try {
+            const clip = await navigator.clipboard.readText();
+            if (clip) setYdkText(clip);
+        } catch {
+            // Clipboard permission denied or unavailable; user can paste directly into textarea.
         }
     };
 
@@ -183,7 +224,7 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                                         e.stopPropagation();
                                         setShowYdkModal(true);
                                     }}
-                                    className="sm:hidden flex-1 px-6 py-2.5 bg-(--background-secondary) text-(--foreground) border border-(--card-border) rounded-lg font-medium hover:bg-(--background-tertiary) transition-colors flex items-center justify-center gap-2"
+                                    className="flex-1 sm:flex-none px-6 py-2.5 bg-(--background-secondary) text-(--foreground) border border-(--card-border) rounded-lg font-medium hover:bg-(--background-tertiary) transition-colors flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -386,8 +427,15 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
-                accept="image/*,.ydk"
+                accept={appleTouch ? undefined : 'image/*,.ydk'}
                 onChange={handleFileChange}
+            />
+            <input
+                type="file"
+                ref={ydkFileInputRef}
+                className="hidden"
+                accept={appleTouch ? undefined : '.ydk,text/plain'}
+                onChange={handleYdkFileChange}
             />
 
             {/* YDK 粘贴弹窗 */}
@@ -407,6 +455,29 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                                 <h3 className="text-lg font-bold text-foreground">{t('upload.ydkModalTitle')}</h3>
                                 <p className="text-xs text-(--foreground-muted)">{t('upload.ydkModalHint')}</p>
                             </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 mb-3">
+                            <button
+                                type="button"
+                                onClick={() => void handleReadClipboard()}
+                                className="flex-1 px-3 py-2 rounded-lg bg-(--background-secondary) border border-(--card-border) text-xs font-medium text-(--foreground) hover:bg-(--background-tertiary) transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+                                </svg>
+                                {t('upload.readClipboard')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => ydkFileInputRef.current?.click()}
+                                className="flex-1 px-3 py-2 rounded-lg bg-(--background-secondary) border border-(--card-border) text-xs font-medium text-(--foreground) hover:bg-(--background-tertiary) transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                </svg>
+                                {t('upload.selectYdkFile')}
+                            </button>
                         </div>
 
                         <textarea
