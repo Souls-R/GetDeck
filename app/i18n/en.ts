@@ -300,6 +300,13 @@ const en: Translations = {
     clearConfirm: 'Are you sure you want to clear all history? This cannot be undone.',
   },
   changelog: {
+    sectionTitle: 'Changelog',
+    siteUpdatesTab: 'Updates',
+    cardDataTab: 'Card Data',
+    viewAll: 'View all updates →',
+    pageTitle: 'Changelog',
+    pageSubtitle: 'Product improvements and maintenance notes',
+    cardSyncLink: 'See per-pack card additions under "Card Data" on Home →',
     cardDataUpdate: 'Card Data Updates',
     cardImageNote: 'Card images provided by third-party database, new cards may not be updated yet causing display errors; recognition is based on in-game resources and is not affected',
     version: 'Version {version}',

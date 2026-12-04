@@ -300,6 +300,13 @@ const ja: Translations = {
     clearConfirm: 'すべての履歴を削除しますか？この操作は元に戻せません。',
   },
   changelog: {
+    sectionTitle: '更新履歴',
+    siteUpdatesTab: 'サイト更新',
+    cardDataTab: 'カードデータ',
+    viewAll: 'すべての履歴を見る →',
+    pageTitle: '更新履歴',
+    pageSubtitle: '機能改善とメンテナンスの記録',
+    cardSyncLink: '新カード収録一覧はトップの「カードデータ」へ →',
     cardDataUpdate: 'カードデータ更新',
     cardImageNote: 'カード画像は外部データベース（百鸽）より提供、新カードは未更新の場合があり表示エラーの可能性あり。認識はゲーム内リソースに基づくため影響なし',
     version: 'バージョン {version}',

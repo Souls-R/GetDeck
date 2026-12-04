@@ -384,8 +384,9 @@ export default function AboutPage() {
             <footer className="py-8 px-4 sm:px-6 border-t border-(--card-border) bg-(--background-secondary)">
                 <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-(--foreground-muted)">
                     <p>{t('upload.footerCopyright')}</p>
-                    <div className="flex gap-6">
+                    <div className="flex flex-wrap items-center justify-center gap-6">
                         <Link href="/" className="hover:text-(--primary) transition-colors">{t('common.home')}</Link>
+                        <Link href="/changelog" className="hover:text-(--primary) transition-colors">{t('header.changelog')}</Link>
                         <a href="https://github.com/Souls-R/GetDeck" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">GitHub</a>
                         <a href="https://github.com/Souls-R/GetDeck/issues" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">{t('common.feedback')}</a>
                         <a href="https://github.com/Souls-R/GetDeck/wiki/GetDeck-API-%E6%96%87%E6%A1%A3" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">API</a>

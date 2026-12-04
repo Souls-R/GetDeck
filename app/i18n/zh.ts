@@ -298,6 +298,13 @@ const zh = {
     clearConfirm: '确定清空所有历史记录吗？此操作不可恢复。',
   },
   changelog: {
+    sectionTitle: '更新日志',
+    siteUpdatesTab: '网站更新',
+    cardDataTab: '卡片数据',
+    viewAll: '查看全部记录 →',
+    pageTitle: '更新记录',
+    pageSubtitle: '网站功能与日常维护记录',
+    cardSyncLink: '每次新卡包收录明细见首页「卡片数据」 →',
     cardDataUpdate: '卡片数据更新',
     cardImageNote: '卡图来自百鸽，新卡可能尚未更新导致显示错误，并且不会显示异画；识别基于游戏内资源，不受影响',
     version: '版本号 {version}',

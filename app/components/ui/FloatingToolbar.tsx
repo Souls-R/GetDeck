@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
 
 interface ChangelogUpdate {
@@ -215,12 +216,12 @@ export default function FloatingToolbar({
                                 {latestUpdate && (
                                     <li>
                                         • <a
-                                            href="/#changelog"
+                                            href="/#changelog-cards"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
-                                                // 强制刷新页面并跳转到锚点
-                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog';
+                                                // 强制刷新页面并跳转到卡片数据更新锚点
+                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog-cards';
                                             }}
                                             className="text-[var(--primary)] hover:underline cursor-pointer"
                                         >
@@ -238,12 +239,12 @@ export default function FloatingToolbar({
                                 {latestUpdate && (
                                     <li>
                                         • <a
-                                            href="/#changelog"
+                                            href="/#changelog-cards"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
-                                                // 强制刷新页面并跳转到锚点
-                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog';
+                                                // 强制刷新页面并跳转到卡片数据更新锚点
+                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog-cards';
                                             }}
                                             className="text-[var(--primary)] hover:underline cursor-pointer"
                                         >
@@ -258,6 +259,13 @@ export default function FloatingToolbar({
                                 {t('toolbar.getdeckDesc')}
                             </span>
                             <div className="flex items-center gap-3">
+                                <Link
+                                    href="/changelog"
+                                    onClick={(e) => { e.stopPropagation(); setShowAboutTip(false); setIsPinned(false); }}
+                                    className="text-[10px] text-[var(--foreground-muted)] hover:text-[var(--primary)] transition-colors"
+                                >
+                                    {t('header.changelog')}
+                                </Link>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); onQuickStart?.(); setShowAboutTip(false); setIsPinned(false); }}
                                     className="text-[10px] text-[var(--foreground-muted)] hover:text-[var(--primary)] transition-colors"
