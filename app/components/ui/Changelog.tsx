@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import HoloCard from './HoloCard';
+import dynamic from 'next/dynamic';
 import MaintenanceTimeline from './MaintenanceTimeline';
 import { MAINTENANCE_ENTRIES } from '@/app/data/maintenanceChangelog';
 import { useTranslation, Locale } from '@/app/i18n';
@@ -7,12 +7,14 @@ import { fetchCardInfoBatch, globalCardInfoCache } from '../../utils/cardApi';
 import { getLocalizedCardName } from '@/app/i18n/cardName';
 import { getCardImageUrl } from '@/app/config';
 
-interface ChangelogCardInfo {
+const HoloCard = dynamic(() => import('./HoloCard'), { ssr: false });
+
+export interface ChangelogCardInfo {
     id: number;
     name: string;
 }
 
-interface UpdateEntry {
+export interface ChangelogUpdateEntry {
     version: string;
     sync_date: string;
     added_cards: ChangelogCardInfo[];
@@ -23,7 +25,7 @@ interface UpdateEntry {
 }
 
 interface ChangelogData {
-    updates: UpdateEntry[];
+    updates: ChangelogUpdateEntry[];
 }
 
 // 卡片名称链接组件
@@ -78,35 +80,54 @@ function ChangelogCard({ card, locale }: { card: ChangelogCardInfo; locale: Loca
     );
 }
 
-export default function Changelog() {
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function toUtc8Parts(dateStr: string) {
+    const ts = Date.parse(dateStr);
+    const shifted = new Date((Number.isNaN(ts) ? 0 : ts) + 8 * 3600_000);
+    return {
+        year: shifted.getUTCFullYear(),
+        month: shifted.getUTCMonth() + 1,
+        day: shifted.getUTCDate(),
+        hour: String(shifted.getUTCHours()).padStart(2, '0'),
+        minute: String(shifted.getUTCMinutes()).padStart(2, '0'),
+    };
+}
+
+interface ChangelogProps {
+    initialUpdates?: ChangelogUpdateEntry[];
+}
+
+export default function Changelog({ initialUpdates }: ChangelogProps) {
     const { t, locale } = useTranslation();
     const [activeTab, setActiveTab] = useState<'cards' | 'site'>('cards');
-    const [changelog, setChangelog] = useState<ChangelogData | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [recentUpdates, setRecentUpdates] = useState<ChangelogUpdateEntry[]>(() => initialUpdates?.slice(0, 5) ?? []);
+    const [loading, setLoading] = useState(() => !initialUpdates);
     const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
     const [showAllCards, setShowAllCards] = useState<Set<number>>(new Set());
-    const [cardsFetched, setCardsFetched] = useState(0);
+    const [, setCardsFetched] = useState(0);
 
     useEffect(() => {
+        if (initialUpdates) return;
         fetch('/changelog.json')
             .then(res => res.json())
             .then((data: ChangelogData) => {
-                setChangelog(data);
+                setRecentUpdates(data.updates.slice(0, 5));
                 setLoading(false);
             })
             .catch(() => {
                 setLoading(false);
             });
-    }, []);
+    }, [initialUpdates]);
 
     // 展开时批量获取卡片信息
     useEffect(() => {
-        if (activeTab !== 'cards' || expandedIndex === null || !changelog) return;
-        const update = changelog.updates.slice(0, 5)[expandedIndex];
+        if (activeTab !== 'cards' || expandedIndex === null || recentUpdates.length === 0) return;
+        const update = recentUpdates[expandedIndex];
         if (!update) return;
         const entries = [...update.added_cards, ...update.updated_cards].map(c => ({ id: c.id, name: c.name }));
         fetchCardInfoBatch(entries).then(() => setCardsFetched(n => n + 1));
-    }, [activeTab, expandedIndex, changelog]);
+    }, [activeTab, expandedIndex, recentUpdates]);
 
     // 根据 URL hash 切换标签并滚动到锚点
     useEffect(() => {
@@ -131,27 +152,22 @@ export default function Changelog() {
         return () => window.removeEventListener('hashchange', applyHash);
     }, []);
 
-    // 只显示最近 5 条卡片数据更新
-    const recentUpdates = changelog?.updates.slice(0, 5) ?? [];
     const latestSiteDate = MAINTENANCE_ENTRIES[0]?.date.slice(5);
 
     const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString(locale, {
-            month: 'long',
-            day: 'numeric'
-        });
+        const { month, day } = toUtc8Parts(dateStr);
+        if (locale === 'en') {
+            return `${EN_MONTHS[month - 1]} ${day}`;
+        }
+        return `${month}月${day}日`;
     };
 
     const formatDateTime = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString(locale, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
+        const { year, month, day, hour, minute } = toUtc8Parts(dateStr);
+        if (locale === 'en') {
+            return `${EN_MONTHS[month - 1]} ${day}, ${year}, ${hour}:${minute}`;
+        }
+        return `${year}/${month}/${day} ${hour}:${minute}`;
     };
 
     return (
@@ -191,7 +207,7 @@ export default function Changelog() {
                         <span>{t('changelog.cardDataTab')}</span>
                         {recentUpdates[0] && (
                             <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-(--background-tertiary) text-(--foreground-muted)">
-                                {recentUpdates[0].total_cards.toLocaleString()}
+                                {recentUpdates[0].total_cards.toLocaleString('en-US')}
                             </span>
                         )}
                     </button>
@@ -320,7 +336,7 @@ export default function Changelog() {
                     {recentUpdates[0] && (
                         <div className="mt-4 text-center">
                             <span className="text-xs text-(--foreground-subtle)">
-                                {t('changelog.totalCards', { count: recentUpdates[0].total_cards.toLocaleString() })}
+                                {t('changelog.totalCards', { count: recentUpdates[0].total_cards.toLocaleString('en-US') })}
                             </span>
                         </div>
                     )}

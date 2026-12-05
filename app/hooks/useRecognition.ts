@@ -16,6 +16,7 @@ import {
 import { getCardImageUrl } from '../config';
 import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo } from '../utils/cardApi';
 import { getRecognitionRuntime, subscribeRuntime, type Runtime } from '../utils/recognitionRuntime';
+import { isPageHidden, shouldSkipIdleWarmup, waitUntilPageVisible } from '../utils/browserSafe';
 
 export { globalCardInfoCache };
 
@@ -144,27 +145,60 @@ export function useRecognition(): UseRecognitionReturn {
                 : translate(stage === 'cache' ? 'recognition.readingModelCache' : 'recognition.initializingEngine'));
         });
 
+        if (shouldSkipIdleWarmup()) {
+            return () => {
+                activeRef.current = false;
+                unsubscribe();
+            };
+        }
+
         let cancelled = false;
+        let idleId: number | null = null;
+        let settleTimerId: ReturnType<typeof setTimeout> | null = null;
+        let loadListenerAttached = false;
+
         const startWarmup = () => {
-            if (!cancelled) void waitForInit({ silent: true }).catch(() => {});
+            if (cancelled) return;
+            void (async () => {
+                if (isPageHidden()) {
+                    await waitUntilPageVisible();
+                }
+                if (!cancelled) {
+                    await waitForInit({ silent: true }).catch(() => {});
+                }
+            })();
         };
 
-        let idleId: number | null = null;
-        let timerId: ReturnType<typeof setTimeout> | null = null;
-        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-            idleId = window.requestIdleCallback(startWarmup, { timeout: 600 });
+        const scheduleAfterLoad = () => {
+            if (cancelled) return;
+            settleTimerId = setTimeout(() => {
+                if (cancelled) return;
+                if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+                    idleId = window.requestIdleCallback(startWarmup, { timeout: 2000 });
+                } else {
+                    startWarmup();
+                }
+            }, 1800);
+        };
+
+        if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+            loadListenerAttached = true;
+            window.addEventListener('load', scheduleAfterLoad, { once: true });
         } else {
-            timerId = setTimeout(startWarmup, 250);
+            scheduleAfterLoad();
         }
 
         return () => {
             cancelled = true;
             activeRef.current = false;
             unsubscribe();
+            if (loadListenerAttached && typeof window !== 'undefined') {
+                window.removeEventListener('load', scheduleAfterLoad);
+            }
             if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
                 window.cancelIdleCallback(idleId);
             }
-            if (timerId !== null) clearTimeout(timerId);
+            if (settleTimerId !== null) clearTimeout(settleTimerId);
         };
     }, [waitForInit]);
 

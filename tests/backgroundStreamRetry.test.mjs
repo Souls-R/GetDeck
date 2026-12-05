@@ -124,3 +124,34 @@ test('loadCardDataRawText waits for foreground and silently retries after BodySt
         globalThis.caches = origCaches;
     }
 });
+
+test('shouldSkipIdleWarmup skips automatic predownload on saveData or 2g networks only', async () => {
+    const { browserSafe } = await loadTsModules();
+    const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+
+    const setConn = (connection) => {
+        Object.defineProperty(globalThis, 'navigator', {
+            value: { userAgent: 'Mozilla/5.0', connection },
+            configurable: true,
+        });
+    };
+
+    try {
+        setConn(undefined);
+        assert.equal(browserSafe.shouldSkipIdleWarmup(), false);
+
+        setConn({ saveData: true, effectiveType: '4g' });
+        assert.equal(browserSafe.shouldSkipIdleWarmup(), true);
+
+        setConn({ saveData: false, effectiveType: '2g' });
+        assert.equal(browserSafe.shouldSkipIdleWarmup(), true);
+
+        setConn({ saveData: false, effectiveType: 'slow-2g' });
+        assert.equal(browserSafe.shouldSkipIdleWarmup(), true);
+
+        setConn({ saveData: false, effectiveType: '4g' });
+        assert.equal(browserSafe.shouldSkipIdleWarmup(), false);
+    } finally {
+        if (origDesc) Object.defineProperty(globalThis, 'navigator', origDesc);
+    }
+});

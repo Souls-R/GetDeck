@@ -1,11 +1,18 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import Changelog from './Changelog';
+import Changelog, { ChangelogUpdateEntry } from './Changelog';
 import { apiUrl } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
 import { isAppleTouchDevice } from '@/app/utils/browserSafe';
 import LanguageSwitcher from './LanguageSwitcher';
+
+declare global {
+    interface Window {
+        __getdeckHydrated?: boolean;
+        __getdeckPendingFile?: File | null;
+    }
+}
 
 interface UploadAreaProps {
     isInitializing: boolean;
@@ -14,7 +21,9 @@ interface UploadAreaProps {
     onYdkImport?: (ydkText: string) => void;
     onHistoryClick?: () => void;
     onQuickStart?: () => void;
+    onPreloadCropper?: () => void;
     historyCount?: number;
+    initialChangelogUpdates?: ChangelogUpdateEntry[];
 }
 
 export function extractDeckCodeFromInput(raw: string): string | null {
@@ -27,7 +36,17 @@ export function extractDeckCodeFromInput(raw: string): string | null {
     return tokenMatch ? tokenMatch[1].toLowerCase() : null;
 }
 
-export default function UploadArea({ isInitializing, modelDownloadProgress, onFileSelect, onYdkImport, onHistoryClick, onQuickStart, historyCount = 0 }: UploadAreaProps) {
+export default function UploadArea({
+    isInitializing,
+    modelDownloadProgress,
+    onFileSelect,
+    onYdkImport,
+    onHistoryClick,
+    onQuickStart,
+    onPreloadCropper,
+    historyCount = 0,
+    initialChangelogUpdates,
+}: UploadAreaProps) {
     const { t } = useTranslation();
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,7 +110,7 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
         setIsDragOver(false);
     };
 
-    const handlePickedFile = async (file: File) => {
+    const handlePickedFile = useCallback(async (file: File) => {
         if (onYdkImport) {
             const lower = file.name.toLowerCase();
             if (lower.endsWith('.ydk')) {
@@ -108,7 +127,23 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
             }
         }
         onFileSelect(file);
-    };
+    }, [onFileSelect, onYdkImport]);
+
+    // 接管水合完成前用户已经通过原生 <label> 选好的文件
+    useEffect(() => {
+        window.__getdeckHydrated = true;
+        if (document.body.dataset.pendingUpload) {
+            delete document.body.dataset.pendingUpload;
+        }
+        const pending = window.__getdeckPendingFile || fileInputRef.current?.files?.[0] || null;
+        if (pending) {
+            window.__getdeckPendingFile = null;
+            if (fileInputRef.current) {
+                fileInputRef.current.value = '';
+            }
+            void handlePickedFile(pending);
+        }
+    }, [handlePickedFile]);
 
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
@@ -233,31 +268,38 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                         onClick={() => fileInputRef.current?.click()}
                     >
                         <div className="flex flex-col items-center gap-4">
-                            <div className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors ${isDragOver ? 'bg-(--primary) text-white' : 'bg-(--background-tertiary) text-(--foreground-muted)'
-                                }`}>
-                                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                            </div>
-                            <div className="text-center">
-                                <p className="text-lg font-medium text-(--foreground)">
-                                    {isDragOver ? t('upload.dropRelease') : t('upload.dropHint')}
-                                </p>
-                            </div>
+                            <label
+                                htmlFor="deck-upload-input"
+                                onPointerDown={() => onPreloadCropper?.()}
+                                onClick={(e) => e.stopPropagation()}
+                                className="flex flex-col items-center gap-4 cursor-pointer select-none"
+                            >
+                                <div className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors ${isDragOver ? 'bg-(--primary) text-white' : 'bg-(--background-tertiary) text-(--foreground-muted)'
+                                    }`}>
+                                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-lg font-medium text-(--foreground)">
+                                        {isDragOver ? t('upload.dropRelease') : t('upload.dropHint')}
+                                    </p>
+                                </div>
+                            </label>
                             <div className="flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto px-4 sm:px-0">
-                                <button 
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        fileInputRef.current?.click();
-                                    }}
-                                    className="flex-1 sm:flex-none px-8 py-2.5 bg-(--primary) text-white rounded-lg font-medium hover:bg-(--primary-hover) transition-colors flex items-center justify-center gap-2 shadow-lg shadow-(--primary)/20"
+                                <label
+                                    htmlFor="deck-upload-input"
+                                    onPointerDown={() => onPreloadCropper?.()}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="flex-1 sm:flex-none px-8 py-2.5 bg-(--primary) text-white rounded-lg font-medium hover:bg-(--primary-hover) transition-colors flex items-center justify-center gap-2 shadow-lg shadow-(--primary)/20 cursor-pointer select-none"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     {t('upload.selectFile')}
-                                </button>
+                                </label>
                                 <button
+                                    type="button"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         setShowYdkModal(true);
@@ -382,7 +424,7 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
             {/* 更新日志 */}
             <section className="py-16 sm:py-20 px-4 sm:px-6">
                 <div className="max-w-5xl mx-auto">
-                    <Changelog />
+                    <Changelog initialUpdates={initialChangelogUpdates} />
                 </div>
             </section>
 
@@ -545,9 +587,10 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
             </footer>
 
             <input
+                id="deck-upload-input"
                 type="file"
                 ref={fileInputRef}
-                className="hidden"
+                className="sr-only"
                 accept={appleTouch ? undefined : 'image/*,.ydk'}
                 onChange={handleFileChange}
             />

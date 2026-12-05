@@ -21,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body className="antialiased">
+      <body className="antialiased" suppressHydrationWarning>
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -33,6 +33,27 @@ export default function RootLayout({
                     if (m[l]) document.documentElement.lang = m[l];
                     document.body.dataset.i18nHide = '1';
                   }
+                } catch (e) {}
+                try {
+                  document.addEventListener('pointerdown', function(e) {
+                    if (window.__getdeckHydrated) return;
+                    var t = e.target;
+                    if (!t || !t.closest || !t.closest('label[for="deck-upload-input"]')) return;
+                    var ua = navigator.userAgent || '';
+                    if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+                      var inp = document.getElementById('deck-upload-input');
+                      if (inp) inp.removeAttribute('accept');
+                    }
+                  }, true);
+                  document.addEventListener('change', function(e) {
+                    var t = e.target;
+                    if (!t || t.id !== 'deck-upload-input' || window.__getdeckHydrated) return;
+                    var f = t.files && t.files[0];
+                    if (f) {
+                      window.__getdeckPendingFile = f;
+                      document.body.dataset.pendingUpload = '1';
+                    }
+                  }, true);
                 } catch (e) {}
               })();
             `,

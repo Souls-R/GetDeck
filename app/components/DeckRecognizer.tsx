@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRecognition } from '../hooks/useRecognition';
 import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
 import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword } from '../utils/cardApi';
-import { isAppleTouchDevice } from '../utils/browserSafe';
+import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
@@ -13,20 +13,28 @@ import { extractArtwork, STANDARD_CARD, PENDULUM_CARD } from '../utils/recogniti
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, DeckHistory } from '../utils/historyDb';
 import { apiUrl } from '../config';
 import { RecognizedCard } from '../types';
-import { SearchResult } from './ui/CardSearchPanel';
+import type { SearchResult } from './ui/CardSearchPanel';
+import type { ChangelogUpdateEntry } from './ui/Changelog';
 import Header from './ui/Header';
 import UploadArea from './ui/UploadArea';
-import CardCanvas from './ui/CardCanvas';
-import Sidebar from './ui/Sidebar';
-import Magnifier from './ui/Magnifier';
-import FloatingToolbar from './ui/FloatingToolbar';
-import MobileCardDrawer from './ui/MobileCardDrawer';
-import HistoryDrawer from './ui/HistoryDrawer';
-import YdkCanvas from './ui/YdkCanvas';
-import WelcomeModal from './ui/WelcomeModal';
 import { useTranslation } from '@/app/i18n';
 
-const CropperModal = dynamic(() => import('./ui/CropperModal'), { ssr: false });
+const CardCanvas = dynamic(() => import('./ui/CardCanvas'), { ssr: false });
+const Sidebar = dynamic(() => import('./ui/Sidebar'), { ssr: false });
+const Magnifier = dynamic(() => import('./ui/Magnifier'), { ssr: false });
+const FloatingToolbar = dynamic(() => import('./ui/FloatingToolbar'), { ssr: false });
+const MobileCardDrawer = dynamic(() => import('./ui/MobileCardDrawer'), { ssr: false });
+const HistoryDrawer = dynamic(() => import('./ui/HistoryDrawer'), { ssr: false });
+const YdkCanvas = dynamic(() => import('./ui/YdkCanvas'), { ssr: false });
+const WelcomeModal = dynamic(() => import('./ui/WelcomeModal'), { ssr: false });
+const CropperModal = dynamic(() => import('./ui/CropperModal'), {
+    ssr: false,
+    loading: () => (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-(--background)">
+            <div className="w-11 h-11 rounded-full border-3 border-(--card-border) border-t-(--primary) animate-spin" />
+        </div>
+    ),
+});
 const ShareModal = dynamic(() => import('./ui/ShareModal'), { ssr: false });
 
 const loadImage = (file: File): Promise<HTMLImageElement> => {
@@ -75,7 +83,11 @@ const shouldAutoCrop = (img: HTMLImageElement, isMobile: boolean): boolean => {
     return aspectRatio > 1.16;
 };
 
-export default function DeckRecognizer() {
+interface DeckRecognizerProps {
+    initialChangelogUpdates?: ChangelogUpdateEntry[];
+}
+
+export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecognizerProps = {}) {
     const { t } = useTranslation();
     const isMobile = useMobile();
     usePreventSwipeBack();
@@ -118,6 +130,13 @@ export default function DeckRecognizer() {
 
     useEffect(() => {
         setAppleTouch(isAppleTouchDevice());
+        if (!safeGetStorage('getdeck-welcome-shown-v3')) {
+            setShowWelcome(true);
+        }
+    }, []);
+
+    const preloadCropper = useCallback(() => {
+        void import('./ui/CropperModal');
     }, []);
 
     // 移动端抽屉状态
@@ -149,6 +168,22 @@ export default function DeckRecognizer() {
     const [showWelcome, setShowWelcome] = useState(false);
     const [historyCount, setHistoryCount] = useState(0);
     const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
+
+    // 用户进入裁剪或 YDK 模式后，在后台静默预加载识别结果页 UI 分包
+    useEffect(() => {
+        if (!uploadedImage && sourceType !== 'ydk') return;
+        void import('./ui/FloatingToolbar');
+        if (sourceType === 'ydk') {
+            void import('./ui/YdkCanvas');
+        } else {
+            void import('./ui/CardCanvas');
+        }
+        if (isMobile) {
+            void import('./ui/MobileCardDrawer');
+        } else {
+            void import('./ui/Sidebar');
+        }
+    }, [uploadedImage, sourceType, isMobile]);
 
     // 识别数量较少时的提示 (仅移动端)
     useEffect(() => {
@@ -1142,7 +1177,7 @@ export default function DeckRecognizer() {
                 </div>
             )}
 
-            <Magnifier {...magnifier} />
+            {magnifier.show && <Magnifier {...magnifier} />}
 
             <Header
                 show={originalImage !== null || sourceType === 'ydk' || (uploadedImage !== null && !showCropper)}
@@ -1168,7 +1203,9 @@ export default function DeckRecognizer() {
                         onYdkImport={handleYdkImport}
                         onHistoryClick={() => setShowHistoryDrawer(true)}
                         onQuickStart={() => setShowWelcome(true)}
+                        onPreloadCropper={preloadCropper}
                         historyCount={historyCount}
+                        initialChangelogUpdates={initialChangelogUpdates}
                     />
                 )}
 
@@ -1257,7 +1294,7 @@ export default function DeckRecognizer() {
                             }}
                             isMobile={isMobile}
                         />
-                    ) : (
+                    ) : originalImage ? (
                         <CardCanvas
                             originalImage={originalImage}
                             recognizedCards={recognizedCards}
@@ -1275,7 +1312,7 @@ export default function DeckRecognizer() {
                             onZoomChange={setIsCanvasZoomed}
                             onBackgroundClick={!isMobile ? () => setSelectedCardIndex(-1) : undefined}
                         />
-                    )}
+                    ) : null}
                 </div>
 
                 {/* 底部浮动工具栏 - 放在主画布外面避免被 overflow-hidden 限制 */}
@@ -1334,7 +1371,7 @@ export default function DeckRecognizer() {
                 )}
 
                 {/* 移动端抽屉 */}
-                {isMobile && (
+                {isMobile && (originalImage !== null || sourceType === 'ydk' || showMobileDrawer) && (
                     <MobileCardDrawer
                         isOpen={showMobileDrawer}
                         onClose={() => {
@@ -1532,23 +1569,29 @@ export default function DeckRecognizer() {
             )}
 
             {/* 历史记录抽屉 */}
-            <HistoryDrawer
-                isOpen={showHistoryDrawer}
-                onClose={() => setShowHistoryDrawer(false)}
-                onLoadHistory={handleLoadHistory}
-                onHistoryCountChange={setHistoryCount}
-            />
+            {showHistoryDrawer && (
+                <HistoryDrawer
+                    isOpen={showHistoryDrawer}
+                    onClose={() => setShowHistoryDrawer(false)}
+                    onLoadHistory={handleLoadHistory}
+                    onHistoryCountChange={setHistoryCount}
+                />
+            )}
 
             {/* 分享弹窗 */}
-            <ShareModal
-                isOpen={showShareModal}
-                onClose={() => setShowShareModal(false)}
-                deckCode={deckCodeModal.code || ''}
-                recognizedCards={recognizedCards}
-            />
+            {showShareModal && (
+                <ShareModal
+                    isOpen={showShareModal}
+                    onClose={() => setShowShareModal(false)}
+                    deckCode={deckCodeModal.code || ''}
+                    recognizedCards={recognizedCards}
+                />
+            )}
 
             {/* 首次访问欢迎弹窗 */}
-            <WelcomeModal isOpen={showWelcome || undefined} onClose={() => setShowWelcome(false)} />
+            {showWelcome && (
+                <WelcomeModal isOpen={showWelcome} onClose={() => setShowWelcome(false)} />
+            )}
         </div>
     );
 }

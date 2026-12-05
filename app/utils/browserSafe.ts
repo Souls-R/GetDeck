@@ -5,6 +5,17 @@ export function isAppleTouchDevice(): boolean {
     return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
 }
 
+export function shouldSkipIdleWarmup(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const conn = (navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (!conn) return false;
+    if (conn.saveData) return true;
+    const eff = (conn.effectiveType || '').toLowerCase();
+    return eff === 'slow-2g' || eff === '2g';
+}
+
 export function safeGetStorage(key: string): string | null {
     if (typeof window === 'undefined') return null;
     try {
