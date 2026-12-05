@@ -474,7 +474,7 @@ export default function CardCanvas({
             {/* Canvas面板 */}
             <div
                 ref={panelRef}
-                className={`panel panel-elevated overflow-hidden relative ${isDragging ? 'scale-[1.005]' : ''} ${isPanDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                className={`panel panel-elevated overflow-hidden relative ${!originalImage ? 'opacity-0 pointer-events-none' : ''} ${isDragging ? 'scale-[1.005]' : ''} ${isPanDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                 style={{
                     touchAction: 'none',
                     willChange: 'transform'

@@ -260,6 +260,15 @@ export default function DeckRecognizer() {
     }, [waitForInit, isMobile, setOriginalImage]);
 
     const handleFile = useCallback(async (file: File) => {
+        let img: HTMLImageElement;
+        try {
+            img = await loadImage(file);
+        } catch (error) {
+            console.error('图片加载失败:', error);
+            setDeckCodeModal({ show: true, error: t('recognition.imageDecodeFailed') });
+            return;
+        }
+
         artworkCacheRef.current.clear();
         resetState();
         clearInitError();
@@ -276,16 +285,6 @@ export default function DeckRecognizer() {
         // 清除 URL 中的 hash
         if (window.location.hash) {
             history.replaceState(null, '', window.location.pathname);
-        }
-
-        let img: HTMLImageElement;
-        try {
-            img = await loadImage(file);
-        } catch (error) {
-            console.error('图片加载失败:', error);
-            setUploadedImage(null);
-            setDeckCodeModal({ show: true, error: t('recognition.imageDecodeFailed') });
-            return;
         }
 
         setUploadedImage(img);
@@ -1148,7 +1147,7 @@ export default function DeckRecognizer() {
             <Magnifier {...magnifier} />
 
             <Header
-                show={uploadedImage !== null || originalImage !== null || sourceType === 'ydk'}
+                show={originalImage !== null || sourceType === 'ydk' || (uploadedImage !== null && !showCropper)}
                 onQuickStart={() => setShowWelcome(true)}
             />
 
@@ -1162,8 +1161,8 @@ export default function DeckRecognizer() {
                     />
                 )}
 
-                {/* 上传区域 - 未上传图片时显示 */}
-                {!uploadedImage && !originalImage && sourceType !== 'ydk' && (
+                {/* 上传区域 - 尚未生成识别画布（含首次进入裁剪器覆盖期间）保持在底层，避免背景闪变 */}
+                {!originalImage && sourceType !== 'ydk' && (!uploadedImage || showCropper) && (
                     <UploadArea
                         isInitializing={isInitializing}
                         modelDownloadProgress={modelDownloadProgress}
