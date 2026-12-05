@@ -16,6 +16,7 @@ const ORT_VERSION = '1.23.2';
 const ORT_WASM_FILENAME = 'ort-wasm-simd-threaded.wasm';
 const ORT_MJS_PATH = '/ort-wasm-simd-threaded.mjs';
 const ORT_WASM_CACHE_NAME = 'getdeck-ort-wasm-v1';
+const EXPECTED_ORT_WASM_BYTES = 11_905_541;
 
 let pending: Promise<Runtime> | null = null;
 let coreInit: Promise<typeof import('core-wasm')> | null = null;
@@ -169,7 +170,7 @@ async function loadRecognitionRuntimeOnce(): Promise<Runtime> {
         const onWasmProgress = (received: number, total: number) => {
             dlState.wasmActive = true;
             dlState.wasmReceived = received;
-            dlState.wasmTotal = total;
+            dlState.wasmTotal = total > 0 ? total : Math.max(received, EXPECTED_ORT_WASM_BYTES);
             emitCombinedDownload();
         };
 

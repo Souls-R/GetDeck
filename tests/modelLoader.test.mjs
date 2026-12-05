@@ -269,3 +269,27 @@ test('invalid chinaUrl in remote manifest is rejected and falls back to bundled 
     assert.deepEqual(new Uint8Array(await loadModel(manifest, () => {}, { chinaClient: true })), bytes);
     assert.equal(calls.filter(c => c.url === manifest.url).length, 1);
 });
+
+test('China cold start with bundled chinaUrl skips blocking /model-manifest.json and revalidates in background', async () => {
+    const chinaManifest = {
+        ...manifest,
+        chinaUrl: 'https://registry.npmmirror.com/getdeck-model/-/getdeck-model-2026.1.20.tgz',
+    };
+    const tgzBytes = await createTestTarGz('package/best.onnx', bytes);
+    const hitSequence = [];
+    globalThis.fetch = async (url) => {
+        hitSequence.push(url);
+        if (url === chinaManifest.chinaUrl) {
+            return new Response(tgzBytes, { headers: { 'content-length': String(tgzBytes.byteLength) } });
+        }
+        if (url === '/model-manifest.json') {
+            return Response.json(chinaManifest);
+        }
+        return new Response(null, { status: 502 });
+    };
+
+    const result = await loadModel(chinaManifest, () => {}, { chinaClient: true });
+    assert.deepEqual(new Uint8Array(result), bytes);
+    assert.equal(hitSequence[0], chinaManifest.chinaUrl, 'must hit domestic chinaUrl first without waiting for /model-manifest.json');
+    await flushModelBackgroundUpdate();
+});

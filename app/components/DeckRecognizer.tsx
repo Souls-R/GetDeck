@@ -137,7 +137,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
     const preloadCropper = useCallback(() => {
         void import('./ui/CropperModal');
-    }, []);
+        void waitForInit({ silent: true }).catch(() => {});
+    }, [waitForInit]);
 
     // 移动端抽屉状态
     const [showMobileDrawer, setShowMobileDrawer] = useState(false);

@@ -174,11 +174,11 @@ export function useRecognition(): UseRecognitionReturn {
             settleTimerId = setTimeout(() => {
                 if (cancelled) return;
                 if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-                    idleId = window.requestIdleCallback(startWarmup, { timeout: 2000 });
+                    idleId = window.requestIdleCallback(startWarmup, { timeout: 1200 });
                 } else {
                     startWarmup();
                 }
-            }, 1800);
+            }, 350);
         };
 
         if (typeof document !== 'undefined' && document.readyState !== 'complete') {

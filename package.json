@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/generate-card-data-diff.mjs",
     "dev": "next dev -H 0.0.0.0",
+    "prebuild": "node scripts/generate-card-data-diff.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

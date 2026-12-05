@@ -419,8 +419,12 @@ export async function loadModel(
         if (cached) await bestEffort(() => cache.delete(candidateKey));
     }
 
-    // Cold path: check remote manifest, fallback to bundled manifest on error/timeout.
-    const remoteManifest = await fetchRemoteManifest(timeouts.manifestConnectMs, timeouts.manifestStallMs);
+    // Cold path: in China when bundled manifest already has chinaUrl, start domestic mirror download immediately
+    // without blocking on cross-border /model-manifest.json; revalidate silently in background afterwards.
+    const skipBlockingManifest = Boolean(timeouts.chinaClient && activeCandidate.chinaUrl);
+    const remoteManifest = skipBlockingManifest
+        ? null
+        : await fetchRemoteManifest(timeouts.manifestConnectMs, timeouts.manifestStallMs);
     const manifest = remoteManifest ?? activeCandidate;
 
     if (cache) {
@@ -446,6 +450,9 @@ export async function loadModel(
 
     if (cache) {
         await saveModelToCache(cache, manifest, buffer);
+        if (skipBlockingManifest) {
+            lastBackgroundUpdate = revalidateModelInBackground(cache, manifest, fallback, timeouts);
+        }
     }
     report({ stage: 'initialize', percent: null });
     return buffer;

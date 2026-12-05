@@ -10,8 +10,19 @@ async function loadTsModules() {
     }).outputText;
     const browserSafeUrl = `data:text/javascript;base64,${Buffer.from(browserSafeJs).toString('base64')}`;
 
+    const diffSrc = await readFile(new URL('../app/utils/cardDataDiff.ts', import.meta.url), 'utf8');
+    const diffJs = ts.transpileModule(diffSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const diffUrl = `data:text/javascript;base64,${Buffer.from(diffJs).toString('base64')}`;
+
+    const manifestJson = await readFile(new URL('../app/data/cardDataManifest.json', import.meta.url), 'utf8');
+    const manifestUrl = `data:text/javascript;base64,${Buffer.from(`export default ${manifestJson};`).toString('base64')}`;
+
     const cardLoaderSrc = (await readFile(new URL('../app/utils/cardDataLoader.ts', import.meta.url), 'utf8'))
-        .replace(`from './browserSafe'`, `from '${browserSafeUrl}'`);
+        .replace(`from '../data/cardDataManifest.json'`, `from '${manifestUrl}'`)
+        .replace(`from './browserSafe'`, `from '${browserSafeUrl}'`)
+        .replace(`from './cardDataDiff'`, `from '${diffUrl}'`);
     const cardLoaderJs = ts.transpileModule(cardLoaderSrc, {
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     }).outputText;
@@ -114,7 +125,8 @@ test('loadCardDataRawText waits for foreground and silently retries after BodySt
     };
 
     try {
-        const raw = await cardLoader.loadCardDataRawText();
+        cardLoader.resetCardDataMemoryCacheForTests();
+        const raw = await cardLoader.loadCardDataRawText({ chinaClient: false });
         assert.equal(attempts, 2);
         assert.match(raw, /4041/);
         assert.equal(doc.listenerCount(), 0);
