@@ -1,10 +1,80 @@
+import bundledCardDataManifest from '../data/cardDataManifest.json';
 import { CardInfo } from '../types';
 import { Locale } from '../i18n/index';
 import { createTimeoutSignal } from './browserSafe';
+import { getCardInfoPersistenceAdapter, PersistedCardRecord } from './cardInfoCacheDb';
 
 export const globalCardInfoCache: Record<string, CardInfo> = {};
 export const cidCardInfoCache: Record<string, CardInfo> = {};
+const passwordCardInfoCache = new Map<string, { name: string; konamiId: number; password: number; cardInfo: CardInfo }>();
 const pendingRequests: Record<string, Promise<void> | undefined> = {};
+
+let activeVersionHash: string = bundledCardDataManifest.targetHash;
+let hydrationPromise: Promise<void> | null = null;
+
+function indexPersistedRecord(rec: PersistedCardRecord): void {
+  if (!rec?.cardInfo || !(rec.cardInfo.password > 0)) return;
+  const cidStr = rec.cid ? String(Number(rec.cid)) : '';
+  if (cidStr && Number(cidStr) > 0) {
+    cidCardInfoCache[cidStr] = rec.cardInfo;
+  }
+  if (rec.name) {
+    globalCardInfoCache[rec.name] = rec.cardInfo;
+  }
+  const numCid = Number(cidStr);
+  if (numCid > 0) {
+    const entry = {
+      name: rec.name || rec.cardInfo.name?.zh || String(rec.cardInfo.password),
+      konamiId: numCid,
+      password: rec.cardInfo.password,
+      cardInfo: rec.cardInfo,
+    };
+    const canonPw = normalizeYdkPassword(String(rec.password || rec.cardInfo.password));
+    if (canonPw) passwordCardInfoCache.set(canonPw, entry);
+    if (Array.isArray(rec.extraPasswords)) {
+      for (const epw of rec.extraPasswords) {
+        const normExtra = normalizeYdkPassword(String(epw));
+        if (normExtra) passwordCardInfoCache.set(normExtra, entry);
+      }
+    }
+  }
+}
+
+export async function ensureCardInfoCacheHydrated(versionHashOverride?: string): Promise<void> {
+  const targetVersion = versionHashOverride ?? activeVersionHash;
+  if (versionHashOverride !== undefined && versionHashOverride !== activeVersionHash) {
+    activeVersionHash = versionHashOverride;
+    hydrationPromise = null;
+    for (const k of Object.keys(globalCardInfoCache)) delete globalCardInfoCache[k];
+    for (const k of Object.keys(cidCardInfoCache)) delete cidCardInfoCache[k];
+    passwordCardInfoCache.clear();
+  }
+  if (!hydrationPromise) {
+    hydrationPromise = (async () => {
+      const records = await getCardInfoPersistenceAdapter().loadAll(targetVersion);
+      for (const rec of records) {
+        indexPersistedRecord(rec);
+      }
+    })();
+  }
+  await hydrationPromise;
+}
+
+export function resetCardInfoMemoryCacheForTests(versionHash?: string): void {
+  if (versionHash !== undefined) activeVersionHash = versionHash;
+  hydrationPromise = null;
+  for (const k of Object.keys(globalCardInfoCache)) delete globalCardInfoCache[k];
+  for (const k of Object.keys(cidCardInfoCache)) delete cidCardInfoCache[k];
+  passwordCardInfoCache.clear();
+}
+
+function persistRecordsInBackground(records: PersistedCardRecord[]): void {
+  if (records.length === 0) return;
+  for (const rec of records) {
+    indexPersistedRecord(rec);
+  }
+  void getCardInfoPersistenceAdapter().saveMany(activeVersionHash, records);
+}
 
 const API_BASE = 'https://api.get-deck.com/cards/query';
 const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
@@ -181,11 +251,22 @@ function buildCardInfo(apiCard: any, zhName: string): CardInfo {
 }
 
 export async function fetchCardInfoBatch(entries: { id: number; name: string }[]): Promise<void> {
-  // Filter out already cached
-  const toFetch = entries.filter(e => !globalCardInfoCache[e.name]);
+  await ensureCardInfoCacheHydrated();
+
+  const toFetch: { id: number; name: string }[] = [];
+  for (const e of entries) {
+    if (globalCardInfoCache[e.name]) continue;
+    const cidKey = String(Number(e.id));
+    if (cidCardInfoCache[cidKey]) {
+      globalCardInfoCache[e.name] = cidCardInfoCache[cidKey];
+      continue;
+    }
+    toFetch.push({ id: Number(e.id), name: e.name });
+  }
   if (toFetch.length === 0) return;
 
-  const ids = toFetch.map(e => e.id);
+  const ids = [...new Set(toFetch.map(e => e.id).filter(id => Number.isFinite(id) && id > 0))];
+  const toPersist: PersistedCardRecord[] = [];
   try {
     const res = await fetch(API_BASE, {
       method: 'POST',
@@ -195,17 +276,24 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
     const data = await res.json();
     const cards = data.cards || {};
     for (const entry of toFetch) {
-      const apiCard = cards[String(entry.id)];
+      const cidKey = String(entry.id);
+      const apiCard = cards[cidKey];
       if (apiCard) {
-        globalCardInfoCache[entry.name] = buildCardInfo(apiCard, entry.name);
+        const info = buildCardInfo(apiCard, entry.name);
+        globalCardInfoCache[entry.name] = info;
+        cidCardInfoCache[cidKey] = info;
+        if (info.password > 0) {
+          toPersist.push({ cid: cidKey, name: entry.name, password: info.password, cardInfo: info });
+        }
       } else {
-        // Card not in API — store a minimal fallback so code doesn't re-fetch
+        // Card not in API — store a minimal in-memory fallback only (never persisted to IndexedDB)
         globalCardInfoCache[entry.name] = {
           password: 0, card_type: 'Monster',
           name: { zh: entry.name }, text: {},
         } as CardInfo;
       }
     }
+    persistRecordsInBackground(toPersist);
   } catch (e) {
     console.error('fetchCardInfoBatch failed:', e);
   }
@@ -214,22 +302,36 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
 export async function fetchCardInfo(name: string, id: number): Promise<CardInfo | null> {
   if (globalCardInfoCache[name]) return globalCardInfoCache[name];
 
+  await ensureCardInfoCacheHydrated();
+  if (globalCardInfoCache[name]) return globalCardInfoCache[name];
+  const cidKey = String(Number(id));
+  if (cidCardInfoCache[cidKey]) {
+    globalCardInfoCache[name] = cidCardInfoCache[cidKey];
+    return cidCardInfoCache[cidKey];
+  }
+
   if (pendingRequests[name]) {
     await pendingRequests[name];
     return globalCardInfoCache[name] || null;
   }
 
+  const numId = Number(id);
   const promise = (async () => {
     try {
       const res = await fetch(API_BASE, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: [id] }),
+        body: JSON.stringify({ ids: [numId] }),
       });
       const data = await res.json();
-      const apiCard = data.cards?.[String(id)];
+      const apiCard = data.cards?.[String(numId)];
       if (apiCard) {
-        globalCardInfoCache[name] = buildCardInfo(apiCard, name);
+        const info = buildCardInfo(apiCard, name);
+        globalCardInfoCache[name] = info;
+        cidCardInfoCache[cidKey] = info;
+        if (info.password > 0 && numId > 0) {
+          persistRecordsInBackground([{ cid: cidKey, name, password: info.password, cardInfo: info }]);
+        }
       } else {
         globalCardInfoCache[name] = {
           password: 0, card_type: 'Monster',
@@ -311,23 +413,45 @@ export async function fetchCardInfoByPasswords(
   )];
   if (uniqueNormPws.length === 0) return result;
 
-  try {
-    const res = await fetch(API_BASE, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: uniqueNormPws.map(Number), id_type: 'password' }),
-    });
-    const data = await res.json();
-    const cards = data.cards || {};
-    for (const [pw, apiCard] of Object.entries(cards) as [string, any][]) {
-      const normKey = normalizeYdkPassword(pw) || pw;
-      const konamiId = apiCard.konami_id || Number(normKey);
-      const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.en || normKey;
-      const info = buildCardInfo(apiCard, zhName);
-      result.set(normKey, { name: zhName, konamiId, password: info.password, cardInfo: info });
+  await ensureCardInfoCacheHydrated();
+  for (const pw of uniqueNormPws) {
+    const cached = passwordCardInfoCache.get(pw);
+    if (cached) {
+      result.set(pw, cached);
     }
-  } catch (e) {
-    console.error('fetchCardInfoByPasswords failed:', e);
+  }
+
+  const uncachedPws = uniqueNormPws.filter(pw => !result.has(pw));
+  const toPersist: PersistedCardRecord[] = [];
+
+  if (uncachedPws.length > 0) {
+    try {
+      const res = await fetch(API_BASE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: uncachedPws.map(Number), id_type: 'password' }),
+      });
+      const data = await res.json();
+      const cards = data.cards || {};
+      for (const [pw, apiCard] of Object.entries(cards) as [string, any][]) {
+        const normKey = normalizeYdkPassword(pw) || pw;
+        const konamiId = Number(apiCard.konami_id) || Number(normKey);
+        const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.en || normKey;
+        const info = buildCardInfo(apiCard, zhName);
+        result.set(normKey, { name: zhName, konamiId, password: info.password, cardInfo: info });
+        if (konamiId > 0 && info.password > 0) {
+          toPersist.push({
+            cid: String(konamiId),
+            name: zhName,
+            password: info.password,
+            extraPasswords: normKey !== String(info.password) ? [normKey] : undefined,
+            cardInfo: info,
+          });
+        }
+      }
+    } catch (e) {
+      console.error('fetchCardInfoByPasswords failed:', e);
+    }
   }
 
   // Fallback for passcodes missing from api.get-deck.com (e.g., YGOPro/MDPro3 alt-art passcodes like 14558128)
@@ -346,7 +470,7 @@ export async function fetchCardInfoByPasswords(
     }
 
     // Upgrade resolved ygocdb hits with full multilingual CardInfo via Konami CID where available
-    const cids = [...new Set(resolvedHits.map(x => Number(x.hit.cid)).filter(cid => cid > 0))];
+    const cids = [...new Set(resolvedHits.map(x => Number(x.hit.cid)).filter(cid => cid > 0 && !cidCardInfoCache[String(cid)]))];
     let apiByCid: Record<string, any> = {};
     if (cids.length > 0) {
       try {
@@ -364,16 +488,48 @@ export async function fetchCardInfoByPasswords(
 
     for (const { pw, hit } of resolvedHits) {
       const cid = Number(hit.cid);
+      const cachedByCid = cid > 0 ? cidCardInfoCache[String(cid)] : null;
       const apiCard = cid > 0 ? apiByCid[String(cid)] : null;
-      if (apiCard) {
+      if (cachedByCid) {
+        const zhName = hit.md_name || hit.cn_name || cachedByCid.name?.zh || pw;
+        result.set(pw, { name: zhName, konamiId: cid, password: cachedByCid.password, cardInfo: cachedByCid });
+        toPersist.push({
+          cid: String(cid),
+          name: zhName,
+          password: cachedByCid.password,
+          extraPasswords: pw !== String(cachedByCid.password) ? [pw] : undefined,
+          cardInfo: cachedByCid,
+        });
+      } else if (apiCard) {
         const zhName = hit.md_name || hit.cn_name || apiCard.name?.['zh-CN'] || apiCard.name?.en || pw;
         const info = buildCardInfo(apiCard, zhName);
         result.set(pw, { name: zhName, konamiId: cid, password: info.password, cardInfo: info });
+        if (cid > 0 && info.password > 0) {
+          toPersist.push({
+            cid: String(cid),
+            name: zhName,
+            password: info.password,
+            extraPasswords: pw !== String(info.password) ? [pw] : undefined,
+            cardInfo: info,
+          });
+        }
       } else {
-        result.set(pw, buildCardInfoFromYgocdb(hit, Number(pw)));
+        const built = buildCardInfoFromYgocdb(hit, Number(pw));
+        result.set(pw, built);
+        if (built.konamiId > 0 && built.password > 0) {
+          toPersist.push({
+            cid: String(built.konamiId),
+            name: built.name,
+            password: built.password,
+            extraPasswords: pw !== String(built.password) ? [pw] : undefined,
+            cardInfo: built.cardInfo,
+          });
+        }
       }
     }
   }
+
+  persistRecordsInBackground(toPersist);
 
   // Preserve any still-unresolved custom/unreleased passcodes as visible fallback entries rather than silently dropping them
   for (const pw of uniqueNormPws) {
@@ -409,6 +565,8 @@ async function resolveMissingCidViaYgocdb(cid: number): Promise<any | null> {
 export async function fetchCardInfoByCids(
   cids: (string | number)[]
 ): Promise<Record<string, CardInfo>> {
+  await ensureCardInfoCacheHydrated();
+
   const uniqueNumericCids = [...new Set(
     cids
       .map((raw) => Number(String(raw).trim()))
@@ -417,6 +575,7 @@ export async function fetchCardInfoByCids(
   const missingCids = uniqueNumericCids.filter((cid) => !cidCardInfoCache[String(cid)]);
   if (missingCids.length === 0) return cidCardInfoCache;
 
+  const toPersist: PersistedCardRecord[] = [];
   try {
     const res = await fetch(API_BASE, {
       method: 'POST',
@@ -435,6 +594,9 @@ export async function fetchCardInfoByCids(
           cidCardInfoCache[key] = info;
           if (zhName && !globalCardInfoCache[zhName]) {
             globalCardInfoCache[zhName] = info;
+          }
+          if (info.password > 0) {
+            toPersist.push({ cid: key, name: zhName, password: info.password, cardInfo: info });
           }
         }
       }
@@ -459,11 +621,15 @@ export async function fetchCardInfoByCids(
           if (built.name && !globalCardInfoCache[built.name]) {
             globalCardInfoCache[built.name] = built.cardInfo;
           }
+          if (built.cardInfo.password > 0) {
+            toPersist.push({ cid: key, name: built.name, password: built.cardInfo.password, cardInfo: built.cardInfo });
+          }
         }
       }
     }
   }
 
+  persistRecordsInBackground(toPersist);
   return cidCardInfoCache;
 }
 

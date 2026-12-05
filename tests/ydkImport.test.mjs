@@ -9,12 +9,32 @@ const browserSafeJs = ts.transpileModule(browserSafeSrc, {
 }).outputText;
 const browserSafeDataUrl = `data:text/javascript;base64,${Buffer.from(browserSafeJs).toString('base64')}`;
 
+const cacheDbSrc = await readFile(new URL('../app/utils/cardInfoCacheDb.ts', import.meta.url), 'utf8');
+const cacheDbJs = ts.transpileModule(cacheDbSrc, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const cacheDbDataUrl = `data:text/javascript;base64,${Buffer.from(cacheDbJs).toString('base64')}`;
+const { setCardInfoPersistenceAdapterForTests } = await import(cacheDbDataUrl);
+
+const manifestJson = await readFile(new URL('../app/data/cardDataManifest.json', import.meta.url), 'utf8');
+const manifestDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${manifestJson};`).toString('base64')}`;
+
 const cardApiSrc = (await readFile(new URL('../app/utils/cardApi.ts', import.meta.url), 'utf8'))
-    .replace("'./browserSafe'", `'${browserSafeDataUrl}'`);
+    .replace("'../data/cardDataManifest.json'", `'${manifestDataUrl}'`)
+    .replace("'./browserSafe'", `'${browserSafeDataUrl}'`)
+    .replace("'./cardInfoCacheDb'", `'${cacheDbDataUrl}'`);
 const cardApiJs = ts.transpileModule(cardApiSrc, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { normalizeYdkPassword, fetchCardInfoByPasswords } = await import(
+const {
+    normalizeYdkPassword,
+    fetchCardInfoByPasswords,
+    fetchCardInfoBatch,
+    fetchCardInfo,
+    fetchCardInfoByCids,
+    globalCardInfoCache,
+    resetCardInfoMemoryCacheForTests,
+} = await import(
     `data:text/javascript;base64,${Buffer.from(cardApiJs).toString('base64')}`
 );
 
@@ -22,6 +42,8 @@ let fetchCalls = [];
 
 beforeEach(() => {
     fetchCalls = [];
+    setCardInfoPersistenceAdapterForTests(null);
+    resetCardInfoMemoryCacheForTests('test_v1');
     globalThis.fetch = async (url, options) => {
         fetchCalls.push({ url, body: options?.body ? JSON.parse(options.body) : null });
         if (url === 'https://api.get-deck.com/cards/query') {
@@ -116,4 +138,63 @@ test('fetchCardInfoByPasswords resolves leading-zero passcodes, alt-art artid vi
 
     // Unknown passcode is preserved as placeholder instead of silently dropped
     assert.equal(map.get('99999991')?.password, 99999991);
+});
+
+test('persistent card info cache survives reloads with 0 network requests and invalidates automatically when card_data version changes', async () => {
+    // Simulate IndexedDB versioned persistence adapter
+    let persistedHash = null;
+    const persistedMap = new Map();
+    setCardInfoPersistenceAdapterForTests({
+        async loadAll(versionHash) {
+            if (persistedHash !== versionHash) {
+                persistedMap.clear();
+                persistedHash = versionHash;
+                return [];
+            }
+            return [...persistedMap.values()];
+        },
+        async saveMany(versionHash, records) {
+            if (persistedHash !== versionHash) {
+                persistedMap.clear();
+                persistedHash = versionHash;
+            }
+            for (const rec of records) {
+                if (rec.cardInfo?.password > 0) {
+                    persistedMap.set(rec.cid, rec);
+                }
+            }
+        },
+    });
+
+    // 1. Initial recognition batch fetch on version hash_v1 (12950 exists, 99999 missing -> password: 0 placeholder)
+    resetCardInfoMemoryCacheForTests('hash_v1');
+    await fetchCardInfoBatch([
+        { id: 12950, name: '灰流丽' },
+        { id: 99999, name: '未知占位卡' },
+    ]);
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(globalCardInfoCache['灰流丽']?.password, 14558127);
+    assert.equal(persistedMap.has('12950'), true);
+    assert.equal(persistedMap.has('99999'), false, 'must never persist password=0 fallback placeholders');
+
+    // 2. Simulate full page reload on same card_data version hash_v1 -> 0 network requests across batch, single, CID, and YDK!
+    fetchCalls = [];
+    resetCardInfoMemoryCacheForTests('hash_v1');
+
+    await fetchCardInfoBatch([{ id: 12950, name: '灰流丽' }]);
+    const single = await fetchCardInfo('灰流丽', 12950);
+    const byCid = await fetchCardInfoByCids([12950]);
+    const byPw = await fetchCardInfoByPasswords(['14558127']);
+
+    assert.equal(fetchCalls.length, 0, 'all four lookup paths must hit persisted cache with 0 network requests');
+    assert.equal(single?.password, 14558127);
+    assert.equal(byCid['12950']?.password, 14558127);
+    assert.equal(byPw.get('14558127')?.konamiId, 12950);
+
+    // 3. Simulate card_data update (hash_v1 -> hash_v2) -> old cache is wiped automatically and fresh data is fetched!
+    fetchCalls = [];
+    resetCardInfoMemoryCacheForTests('hash_v2');
+    await fetchCardInfoBatch([{ id: 12950, name: '灰流丽' }]);
+    assert.equal(fetchCalls.length, 1, 'must re-fetch after card_data version hash changes');
+    assert.equal(persistedHash, 'hash_v2');
 });

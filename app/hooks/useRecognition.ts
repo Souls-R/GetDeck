@@ -14,7 +14,7 @@ import {
     EARLY_EXIT_DISTANCE
 } from '../utils/recognition';
 import { getCardImageUrl } from '../config';
-import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo } from '../utils/cardApi';
+import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo, ensureCardInfoCacheHydrated } from '../utils/cardApi';
 import { getRecognitionRuntime, subscribeRuntime, type Runtime } from '../utils/recognitionRuntime';
 import { isPageHidden, shouldSkipIdleWarmup, waitUntilPageVisible } from '../utils/browserSafe';
 
@@ -144,6 +144,9 @@ export function useRecognition(): UseRecognitionReturn {
                     : translate('recognition.downloadingModelProgress', { progress: percent }))
                 : translate(stage === 'cache' ? 'recognition.readingModelCache' : 'recognition.initializingEngine'));
         });
+
+        // Pre-hydrate persisted card detail cache from IndexedDB into memory (~2ms) unconditionally.
+        void ensureCardInfoCacheHydrated().catch(() => {});
 
         if (shouldSkipIdleWarmup()) {
             return () => {
