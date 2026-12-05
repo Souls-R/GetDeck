@@ -228,6 +228,7 @@ export function useRecognition(): UseRecognitionReturn {
 
         try {
             const data = await apiFetchCardInfo(name, id);
+            setCardInfoVersion(v => v + 1);
 
             if (updateUI && name === latestRequestedNameRef.current) {
                 setSelectedCardInfo(data);

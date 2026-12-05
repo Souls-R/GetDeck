@@ -1,6 +1,6 @@
 import bundledCardDataManifest from '../data/cardDataManifest.json';
 import { fetchApi } from '../config';
-import { CardInfo } from '../types';
+import { CardInfo, RecognizedCard } from '../types';
 import { Locale } from '../i18n/index';
 import { createTimeoutSignal } from './browserSafe';
 import { getCardInfoPersistenceAdapter, PersistedCardRecord } from './cardInfoCacheDb';
@@ -637,4 +637,24 @@ export async function fetchCardInfoByCids(
 export function isExtraDeck(info: CardInfo | null | undefined): boolean {
   if (!info?.monster_type_line) return false;
   return /Fusion|Synchro|Xyz|Link/.test(info.monster_type_line);
+}
+
+export function getDeckCounts(cards: RecognizedCard[]): { main: number; extra: number } | null {
+  let main = 0;
+  let extra = 0;
+  let matched = 0;
+  for (const card of cards) {
+    const match = card.matches?.[card.selectedMatchIndex];
+    if (!match) continue;
+    matched++;
+    const info = globalCardInfoCache[match.name] || cidCardInfoCache[String(match.id)];
+    if (!info) return null;
+    if (isExtraDeck(info)) {
+      extra++;
+    } else {
+      main++;
+    }
+  }
+  if (matched === 0) return null;
+  return { main, extra };
 }

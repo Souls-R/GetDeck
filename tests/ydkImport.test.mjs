@@ -41,6 +41,7 @@ const {
     fetchCardInfo,
     fetchCardInfoByCids,
     globalCardInfoCache,
+    getDeckCounts,
     resetCardInfoMemoryCacheForTests,
 } = await import(
     `data:text/javascript;base64,${Buffer.from(cardApiJs).toString('base64')}`
@@ -281,4 +282,24 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
         globalThis.window = origWin;
         if (origNav) Object.defineProperty(globalThis, 'navigator', origNav);
     }
+});
+
+test('getDeckCounts waits until card metadata is ready and accurately counts Main vs Extra Deck', async () => {
+    resetCardInfoMemoryCacheForTests('deck_counts_v1');
+    const mockCards = [
+        { matches: [{ id: 12950, name: '灰流丽' }], selectedMatchIndex: 0 },
+        { matches: [{ id: 12950, name: '灰流丽' }], selectedMatchIndex: 0 },
+        { matches: [{ id: 14676, name: 'I：P百变莱娜' }], selectedMatchIndex: 0 },
+    ];
+
+    // Before metadata arrives -> returns null (never flashes bogus 3 Main / 0 Extra)
+    assert.equal(getDeckCounts(mockCards), null);
+
+    // Partial metadata -> still null
+    globalCardInfoCache['灰流丽'] = { password: 14558127, card_type: 'Monster', monster_type_line: 'Zombie / Tuner / Effect' };
+    assert.equal(getDeckCounts(mockCards), null);
+
+    // Full metadata ready -> accurate Main + Extra breakdown
+    globalCardInfoCache['I：P百变莱娜'] = { password: 65741786, card_type: 'Monster', monster_type_line: 'Cyberse / Link / Effect' };
+    assert.deepEqual(getDeckCounts(mockCards), { main: 2, extra: 1 });
 });

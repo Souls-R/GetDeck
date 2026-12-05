@@ -68,7 +68,7 @@ const ja: Translations = {
   sidebar: {
     recognizing: '認識中...',
     recognitionDone: '認識完了',
-    cardTypes: '{count} 種類のカード',
+    deckBreakdown: 'メイン {main} · EX {extra}',
     backToList: 'リストに戻る',
     sourceImage: '認識元画像',
     standardCard: '通常カード',

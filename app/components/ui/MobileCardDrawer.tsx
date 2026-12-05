@@ -4,7 +4,7 @@ import { ProcessingStage } from '../../hooks/useRecognition';
 import MobileCardCarousel from './MobileCardCarousel';
 import HoloCard from './HoloCard';
 import { useTranslation } from '@/app/i18n';
-import { getCardBadges, globalCardInfoCache } from '../../utils/cardApi';
+import { getCardBadges, getDeckCounts, globalCardInfoCache } from '../../utils/cardApi';
 import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName';
 import { getCardImageUrl } from '../../config';
 import CardSearchPanel, { SearchResult } from './CardSearchPanel';
@@ -642,6 +642,7 @@ export default function MobileCardDrawer({
 
     // 列表视图渲染
     function renderListView() {
+        const deckCounts = getDeckCounts(recognizedCards);
         return (
             <div className="flex flex-col h-full overflow-y-auto">
                 {/* 处理中状态 */}
@@ -657,22 +658,24 @@ export default function MobileCardDrawer({
                     <div className="flex flex-col h-full">
                         {/* 头部统计 */}
                         <div data-drawer-handle="true" className="p-4 border-b border-(--card-border) bg-gradient-card shrink-0">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow shrink-0">
                                         <span className="text-lg font-bold text-white">{recognizedCards.length}</span>
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <h2 className="text-base font-bold text-foreground flex items-center gap-1">
                                             {t('sidebar.recognitionDone')}
                                             <button onClick={() => setShowEditTip(true)} className="text-(--foreground-muted) active:text-(--foreground) transition-colors cursor-pointer">
                                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                             </button>
                                         </h2>
-                                        <p className="text-xs text-(--foreground-muted)">{t('sidebar.cardTypes', { count: cardGroups.length })}</p>
+                                        <p className={`text-xs text-(--foreground-muted) min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
+                                            {deckCounts ? t('sidebar.deckBreakdown', deckCounts) : '\u00A0'}
+                                        </p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 shrink-0">
                                     {/* 分享按钮 */}
                                     <button
                                         onClick={onShare}

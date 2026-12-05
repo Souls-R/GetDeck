@@ -3,7 +3,7 @@ import { RecognizedCard, CardInfo } from '../../types';
 import { ProcessingStage } from '../../hooks/useRecognition';
 import HoloCard from './HoloCard';
 import { useTranslation } from '@/app/i18n';
-import { getCardBadges, globalCardInfoCache } from '../../utils/cardApi';
+import { getCardBadges, getDeckCounts, globalCardInfoCache } from '../../utils/cardApi';
 import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName';
 import { getCardImageUrl } from '../../config';
 import CardSearchPanel, { SearchResult } from './CardSearchPanel';
@@ -400,16 +400,18 @@ export default function Sidebar({
                     }
                 });
 
+                const deckCounts = getDeckCounts(recognizedCards);
+
                 return (
                     <div className="flex flex-col h-full">
                         {/* 头部统计 */}
                         <div className="p-4 border-b border-[var(--card-border)] bg-gradient-card">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow shrink-0">
                                         <span className="text-lg font-bold text-white">{recognizedCards.length}</span>
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-1">
                                             {t('sidebar.recognitionDone')}
                                             <span className="relative group">
@@ -422,10 +424,12 @@ export default function Sidebar({
                                                 </div>
                                             </span>
                                         </h2>
-                                        <p className="text-xs text-[var(--foreground-muted)]">{t('sidebar.cardTypes', { count: cardGroups.length })}</p>
+                                        <p className={`text-xs text-[var(--foreground-muted)] min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
+                                            {deckCounts ? t('sidebar.deckBreakdown', deckCounts) : '\u00A0'}
+                                        </p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 shrink-0">
                                     {/* 分享按钮 */}
                                     <button
                                         onClick={onShare}

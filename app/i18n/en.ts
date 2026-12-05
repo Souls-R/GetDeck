@@ -68,7 +68,7 @@ const en: Translations = {
   sidebar: {
     recognizing: 'Recognizing...',
     recognitionDone: 'Recognized',
-    cardTypes: '{count} unique cards',
+    deckBreakdown: 'Main {main} · Extra {extra}',
     backToList: 'Back to list',
     sourceImage: 'Source image',
     standardCard: 'Standard',

@@ -66,7 +66,7 @@ const zh = {
   sidebar: {
     recognizing: '正在识别...',
     recognitionDone: '识别完成',
-    cardTypes: '{count} 种不同卡片',
+    deckBreakdown: '主卡组 {main} · 额外卡组 {extra}',
     backToList: '返回列表',
     sourceImage: '识别源图像',
     standardCard: '标准卡',
