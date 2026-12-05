@@ -1,6 +1,7 @@
 export interface ModelManifest {
     version: string;
     url: string;
+    chinaUrl?: string;
     sha256: string;
 }
 
@@ -18,6 +19,7 @@ export interface ModelLoaderTimeouts {
     primaryStallMs?: number;
     fallbackConnectMs?: number;
     fallbackStallMs?: number;
+    chinaClient?: boolean;
 }
 
 const CACHE_NAME = 'getdeck-models-v1';
@@ -32,12 +34,70 @@ export async function flushModelBackgroundUpdate(): Promise<void> {
     }
 }
 
+function isAllowedAssetUrl(url: unknown): url is string {
+    return typeof url === 'string' && (/^https:\/\//.test(url) || url.startsWith('/'));
+}
+
 function validManifest(value: unknown): value is ModelManifest {
     if (!value || typeof value !== 'object') return false;
     const item = value as ModelManifest;
     return typeof item.version === 'string' && item.version.length > 0
-        && typeof item.url === 'string' && (/^https:\/\//.test(item.url) || item.url.startsWith('/'))
+        && isAllowedAssetUrl(item.url)
+        && (item.chinaUrl === undefined || isAllowedAssetUrl(item.chinaUrl))
         && typeof item.sha256 === 'string' && /^[a-f0-9]{64}$/.test(item.sha256);
+}
+
+function isChinaClient(): boolean {
+    try {
+        const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
+        if (lang.startsWith('zh')) return true;
+        return new Date().getTimezoneOffset() === -480;
+    } catch {
+        return false;
+    }
+}
+
+function isTarGzUrl(url: string): boolean {
+    try {
+        const pathname = new URL(url, 'https://get-deck.com').pathname.toLowerCase();
+        return pathname.endsWith('.tgz') || pathname.endsWith('.tar.gz');
+    } catch {
+        return false;
+    }
+}
+
+async function extractOnnxFromTarGz(tgzBuffer: ArrayBuffer): Promise<ArrayBuffer> {
+    if (typeof DecompressionStream !== 'function') {
+        throw new Error('DecompressionStream unavailable');
+    }
+    const tarBuf = await new Response(
+        new Blob([tgzBuffer]).stream().pipeThrough(new DecompressionStream('gzip')),
+    ).arrayBuffer();
+    const tar = new Uint8Array(tarBuf);
+    const decoder = new TextDecoder();
+    let offset = 0;
+
+    while (offset + 512 <= tar.byteLength) {
+        const header = tar.subarray(offset, offset + 512);
+        const rawName = decoder.decode(header.subarray(0, 100)).replace(/\0.*$/, '');
+        if (!rawName) break;
+        const prefix = decoder.decode(header.subarray(345, 500)).replace(/\0.*$/, '');
+        const fullName = prefix ? `${prefix}/${rawName}` : rawName;
+        const sizeStr = decoder.decode(header.subarray(124, 136)).replace(/[\0\s]+$/g, '').trim();
+        const size = sizeStr ? parseInt(sizeStr, 8) : 0;
+        const typeFlag = header[156];
+        const dataStart = offset + 512;
+
+        if (!Number.isFinite(size) || size < 0 || dataStart + size > tar.byteLength) {
+            throw new Error('Corrupt model tar archive');
+        }
+        if ((typeFlag === 0 || typeFlag === 48) && fullName.toLowerCase().endsWith('.onnx')) {
+            return tar.buffer.slice(dataStart, dataStart + size);
+        }
+        offset = dataStart + Math.ceil(size / 512) * 512;
+    }
+
+    throw new Error('No .onnx entry found in model archive');
 }
 
 function cacheKeyFor(manifest: ModelManifest): string {
@@ -179,18 +239,25 @@ async function downloadVerifiedModel(
     timeouts: Required<ModelLoaderTimeouts>,
     onProgress?: (received: number, total: number) => void,
 ): Promise<ArrayBuffer> {
-    const candidates: Array<{ url: string; connectMs: number; stallMs: number }> = [
-        { url: manifest.url, connectMs: timeouts.primaryConnectMs, stallMs: timeouts.primaryStallMs },
-    ];
-    if (
-        manifest.version === fallback.version
-        && manifest.sha256 === fallback.sha256
-        && manifest.url !== SAME_ORIGIN_MODEL_PATH
-    ) {
+    const hasSameOrigin = manifest.version === fallback.version && manifest.sha256 === fallback.sha256;
+    const orderedUrls = manifest.chinaUrl
+        ? (timeouts.chinaClient
+            ? [manifest.chinaUrl, ...(hasSameOrigin ? [SAME_ORIGIN_MODEL_PATH] : []), manifest.url]
+            : [manifest.url, ...(hasSameOrigin ? [SAME_ORIGIN_MODEL_PATH] : []), manifest.chinaUrl])
+        : [manifest.url, ...(hasSameOrigin ? [SAME_ORIGIN_MODEL_PATH] : [])];
+
+    const seen = new Set<string>();
+    const candidates: Array<{ url: string; connectMs: number; stallMs: number }> = [];
+    const supportsTarGz = typeof DecompressionStream === 'function';
+    for (const url of orderedUrls) {
+        if (!url || seen.has(url)) continue;
+        if (isTarGzUrl(url) && !supportsTarGz) continue;
+        seen.add(url);
+        const isPrimary = candidates.length === 0;
         candidates.push({
-            url: SAME_ORIGIN_MODEL_PATH,
-            connectMs: timeouts.fallbackConnectMs,
-            stallMs: timeouts.fallbackStallMs,
+            url,
+            connectMs: isPrimary ? timeouts.primaryConnectMs : timeouts.fallbackConnectMs,
+            stallMs: isPrimary ? timeouts.primaryStallMs : timeouts.fallbackStallMs,
         });
     }
 
@@ -207,10 +274,13 @@ async function downloadVerifiedModel(
                 candidate.stallMs,
                 onProgress,
             );
-            if (!await verified(downloaded, manifest)) {
+            const modelBuffer = isTarGzUrl(candidate.url)
+                ? await extractOnnxFromTarGz(downloaded)
+                : downloaded;
+            if (!await verified(modelBuffer, manifest)) {
                 throw new Error('Model checksum mismatch; please retry');
             }
-            return downloaded;
+            return modelBuffer;
         } catch (error) {
             lastError = error;
         }
@@ -250,12 +320,13 @@ export async function loadModel(
     timeoutOverrides: ModelLoaderTimeouts = {},
 ): Promise<ArrayBuffer> {
     const timeouts: Required<ModelLoaderTimeouts> = {
-        manifestConnectMs: timeoutOverrides.manifestConnectMs ?? 10_000,
-        manifestStallMs: timeoutOverrides.manifestStallMs ?? 10_000,
-        primaryConnectMs: timeoutOverrides.primaryConnectMs ?? 10_000,
-        primaryStallMs: timeoutOverrides.primaryStallMs ?? 15_000,
-        fallbackConnectMs: timeoutOverrides.fallbackConnectMs ?? 15_000,
+        manifestConnectMs: timeoutOverrides.manifestConnectMs ?? 5_000,
+        manifestStallMs: timeoutOverrides.manifestStallMs ?? 8_000,
+        primaryConnectMs: timeoutOverrides.primaryConnectMs ?? 4_500,
+        primaryStallMs: timeoutOverrides.primaryStallMs ?? 12_000,
+        fallbackConnectMs: timeoutOverrides.fallbackConnectMs ?? 8_000,
         fallbackStallMs: timeoutOverrides.fallbackStallMs ?? 20_000,
+        chinaClient: timeoutOverrides.chinaClient ?? isChinaClient(),
     };
 
     report({ stage: 'cache', percent: null });

@@ -174,3 +174,98 @@ test('works without AbortSignal.timeout in legacy browsers', async () => {
         Object.defineProperty(AbortSignal, 'timeout', { value: origTimeout, configurable: true, writable: true });
     }
 });
+
+
+async function createTestTarGz(filename, contentBytes) {
+    const encoder = new TextEncoder();
+    const header = new Uint8Array(512);
+    header.set(encoder.encode(filename), 0);
+    header.set(encoder.encode('0000644\0'), 100);
+    header.set(encoder.encode('0000000\0'), 108);
+    header.set(encoder.encode('0000000\0'), 116);
+    header.set(encoder.encode(contentBytes.byteLength.toString(8).padStart(11, '0') + '\0'), 124);
+    header.set(encoder.encode('00000000000\0'), 136);
+    header.set(encoder.encode('        '), 148);
+    header[156] = 48; // '0' regular file
+    let sum = 0;
+    for (let i = 0; i < 512; i++) sum += header[i];
+    header.set(encoder.encode(sum.toString(8).padStart(6, '0') + '\0 '), 148);
+
+    const dataBlock = new Uint8Array(Math.ceil(contentBytes.byteLength / 512) * 512);
+    dataBlock.set(contentBytes, 0);
+    const tar = new Uint8Array(512 + dataBlock.byteLength + 1024);
+    tar.set(header, 0);
+    tar.set(dataBlock, 512);
+
+    return new Uint8Array(
+        await new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),
+    );
+}
+
+test('chinaUrl unpacks .tgz tarball in China, falls back cleanly, and skips .tgz when DecompressionStream is absent', async () => {
+    const chinaManifest = {
+        ...manifest,
+        chinaUrl: 'https://registry.npmmirror.com/getdeck-model/-/getdeck-model-2026.1.20.tgz',
+    };
+    const tgzBytes = await createTestTarGz('package/best.onnx', bytes);
+    current = chinaManifest;
+
+    // 1. China client downloads and unpacks .tgz, verifies SHA-256, and caches raw .onnx bytes
+    const chinaHitOrder = [];
+    globalThis.fetch = async (url) => {
+        if (url === '/model-manifest.json') return Response.json(chinaManifest);
+        chinaHitOrder.push(url);
+        if (url === chinaManifest.chinaUrl) return new Response(tgzBytes, { headers: { 'content-length': String(tgzBytes.byteLength) } });
+        return new Response(null, { status: 502 });
+    };
+    assert.deepEqual(new Uint8Array(await loadModel(chinaManifest, () => {}, { chinaClient: true })), bytes);
+    assert.deepEqual(chinaHitOrder, [chinaManifest.chinaUrl]);
+
+    // 2. China client fallback order: chinaUrl -> /best.onnx -> url
+    entries.clear();
+    const chinaOrder = [];
+    globalThis.fetch = async (url) => {
+        if (url === '/model-manifest.json') return Response.json(chinaManifest);
+        chinaOrder.push(url);
+        if (url === chinaManifest.url) return new Response(bytes, { headers: { 'content-length': '4' } });
+        return new Response(null, { status: 502 });
+    };
+    assert.deepEqual(new Uint8Array(await loadModel(chinaManifest, () => {}, { chinaClient: true })), bytes);
+    assert.deepEqual(chinaOrder, [chinaManifest.chinaUrl, '/best.onnx', chinaManifest.url]);
+
+    // 3. Overseas client fallback order: url -> /best.onnx -> chinaUrl (.tgz)
+    entries.clear();
+    const overseasOrder = [];
+    globalThis.fetch = async (url) => {
+        if (url === '/model-manifest.json') return Response.json(chinaManifest);
+        overseasOrder.push(url);
+        if (url === chinaManifest.chinaUrl) return new Response(tgzBytes, { headers: { 'content-length': String(tgzBytes.byteLength) } });
+        return new Response(null, { status: 502 });
+    };
+    assert.deepEqual(new Uint8Array(await loadModel(chinaManifest, () => {}, { chinaClient: false })), bytes);
+    assert.deepEqual(overseasOrder, [chinaManifest.url, '/best.onnx', chinaManifest.chinaUrl]);
+
+    // 4. Legacy browser without DecompressionStream skips .tgz immediately and uses /best.onnx
+    entries.clear();
+    const origDS = globalThis.DecompressionStream;
+    const legacyOrder = [];
+    globalThis.DecompressionStream = undefined;
+    globalThis.fetch = async (url) => {
+        if (url === '/model-manifest.json') return Response.json(chinaManifest);
+        legacyOrder.push(url);
+        if (url === '/best.onnx') return new Response(bytes, { headers: { 'content-length': '4' } });
+        return new Response(null, { status: 502 });
+    };
+    try {
+        assert.deepEqual(new Uint8Array(await loadModel(chinaManifest, () => {}, { chinaClient: true })), bytes);
+        assert.deepEqual(legacyOrder, ['/best.onnx']);
+    } finally {
+        globalThis.DecompressionStream = origDS;
+    }
+});
+
+test('invalid chinaUrl in remote manifest is rejected and falls back to bundled manifest', async () => {
+    current = { ...manifest, chinaUrl: 'http://insecure.example/best.onnx' };
+    assert.deepEqual(new Uint8Array(await loadModel(manifest, () => {}, { chinaClient: true })), bytes);
+    assert.equal(calls.filter(c => c.url === manifest.url).length, 1);
+});
