@@ -1,4 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
+import { resolveFallbackCardImageUrl } from '@/app/config';
 
 interface HoloCardProps {
     src: string;
@@ -13,15 +14,40 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
     const imgRef = useRef<HTMLImageElement>(null);
     const [isInteracting, setIsInteracting] = useState(false);
     const [isImageLoaded, setIsImageLoaded] = useState(false);
+    const [effectiveSrc, setEffectiveSrc] = useState(src);
 
-    // 预加载图片（src 改变时重置并重新加载）
+    // 预加载图片（src 改变时重置并重新加载；若国内又拍云缺失自动回退 img.get-deck.com）
     useEffect(() => {
+        setEffectiveSrc(src);
         setIsImageLoaded(false);
+        let cancelled = false;
         const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => setIsImageLoaded(true);
-        img.onerror = () => setIsImageLoaded(true);
+        img.onload = () => {
+            if (!cancelled) setIsImageLoaded(true);
+        };
+        img.onerror = () => {
+            if (cancelled) return;
+            const fallback = resolveFallbackCardImageUrl(src);
+            if (fallback && fallback !== src) {
+                const retryImg = new Image();
+                retryImg.onload = () => {
+                    if (!cancelled) {
+                        setEffectiveSrc(fallback);
+                        setIsImageLoaded(true);
+                    }
+                };
+                retryImg.onerror = () => {
+                    if (!cancelled) setIsImageLoaded(true);
+                };
+                retryImg.src = fallback;
+            } else {
+                setIsImageLoaded(true);
+            }
+        };
         img.src = src;
+        return () => {
+            cancelled = true;
+        };
     }, [src]);
 
     const applyTilt = useCallback((clientX: number, clientY: number) => {
@@ -97,9 +123,8 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
                     <div className="holo-card__glare"></div>
                     <img
                         ref={imgRef}
-                        src={src}
+                        src={effectiveSrc}
                         alt={alt}
-                        crossOrigin="anonymous"
                         draggable={false}
                         className={`pointer-events-none transition-opacity duration-500 ease-out ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
                     />

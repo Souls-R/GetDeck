@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Changelog, { ChangelogUpdateEntry } from './Changelog';
-import { apiUrl } from '@/app/config';
+import { fetchApi } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
 import { isAppleTouchDevice } from '@/app/utils/browserSafe';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -90,7 +90,7 @@ export default function UploadArea({
     }, []);
 
     useEffect(() => {
-        fetch(`${apiUrl}/stats`)
+        fetchApi('/stats')
             .then(res => res.json())
             .then(data => {
                 if (typeof data.deckCount === 'number') {

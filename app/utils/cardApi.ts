@@ -1,4 +1,5 @@
 import bundledCardDataManifest from '../data/cardDataManifest.json';
+import { fetchApi } from '../config';
 import { CardInfo } from '../types';
 import { Locale } from '../i18n/index';
 import { createTimeoutSignal } from './browserSafe';
@@ -76,7 +77,7 @@ function persistRecordsInBackground(records: PersistedCardRecord[]): void {
   void getCardInfoPersistenceAdapter().saveMany(activeVersionHash, records);
 }
 
-const API_BASE = 'https://api.get-deck.com/cards/query';
+const API_QUERY_PATH = '/cards/query';
 const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
 
 export function normalizeYdkPassword(raw: string): string | null {
@@ -268,7 +269,7 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
   const ids = [...new Set(toFetch.map(e => e.id).filter(id => Number.isFinite(id) && id > 0))];
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await fetch(API_BASE, {
+    const res = await fetchApi(API_QUERY_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
@@ -318,7 +319,7 @@ export async function fetchCardInfo(name: string, id: number): Promise<CardInfo 
   const numId = Number(id);
   const promise = (async () => {
     try {
-      const res = await fetch(API_BASE, {
+      const res = await fetchApi(API_QUERY_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: [numId] }),
@@ -426,7 +427,7 @@ export async function fetchCardInfoByPasswords(
 
   if (uncachedPws.length > 0) {
     try {
-      const res = await fetch(API_BASE, {
+      const res = await fetchApi(API_QUERY_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uncachedPws.map(Number), id_type: 'password' }),
@@ -474,7 +475,7 @@ export async function fetchCardInfoByPasswords(
     let apiByCid: Record<string, any> = {};
     if (cids.length > 0) {
       try {
-        const res = await fetch(API_BASE, {
+        const res = await fetchApi(API_QUERY_PATH, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ids: cids }),
@@ -577,7 +578,7 @@ export async function fetchCardInfoByCids(
 
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await fetch(API_BASE, {
+    const res = await fetchApi(API_QUERY_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: missingCids }),

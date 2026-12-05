@@ -19,8 +19,16 @@ const { setCardInfoPersistenceAdapterForTests } = await import(cacheDbDataUrl);
 const manifestJson = await readFile(new URL('../app/data/cardDataManifest.json', import.meta.url), 'utf8');
 const manifestDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${manifestJson};`).toString('base64')}`;
 
+const configSrc = await readFile(new URL('../app/config.ts', import.meta.url), 'utf8');
+const configJs = ts.transpileModule(configSrc, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const configDataUrl = `data:text/javascript;base64,${Buffer.from(configJs).toString('base64')}`;
+const configMod = await import(configDataUrl);
+
 const cardApiSrc = (await readFile(new URL('../app/utils/cardApi.ts', import.meta.url), 'utf8'))
     .replace("'../data/cardDataManifest.json'", `'${manifestDataUrl}'`)
+    .replace("'../config'", `'${configDataUrl}'`)
     .replace("'./browserSafe'", `'${browserSafeDataUrl}'`)
     .replace("'./cardInfoCacheDb'", `'${cacheDbDataUrl}'`);
 const cardApiJs = ts.transpileModule(cardApiSrc, {
@@ -197,4 +205,59 @@ test('persistent card info cache survives reloads with 0 network requests and in
     await fetchCardInfoBatch([{ id: 12950, name: '灰流丽' }]);
     assert.equal(fetchCalls.length, 1, 'must re-fetch after card_data version hash changes');
     assert.equal(persistedHash, 'hash_v2');
+});
+
+test('card image split & fetchApi EO->CF circuit breaker behave accurately for China vs Overseas', async () => {
+    const origWin = globalThis.window;
+    const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    try {
+        // 1. Overseas client (en-US) -> all images go to img.get-deck.com, API goes straight to api.get-deck.com
+        globalThis.window = {};
+        Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-US' }, configurable: true });
+        // Force non-UTC+8 offset check fallback via mock if local machine is UTC+8:
+        const origTz = Date.prototype.getTimezoneOffset;
+        Date.prototype.getTimezoneOffset = () => 0;
+        try {
+            assert.equal(configMod.getCardImageUrl(89631139, 'zh'), 'https://img.get-deck.com/zh/89631139');
+            assert.equal(configMod.getCardImageUrl(89631139, 'ja'), 'https://img.get-deck.com/ja/89631139');
+            assert.equal(configMod.getCardImageUrl(89631139, 'en'), 'https://img.get-deck.com/en/89631139');
+        } finally {
+            Date.prototype.getTimezoneOffset = origTz;
+        }
+
+        // 2. Domestic client (zh-CN) -> zh/ja display uses UpYun momobako, en & ShareModal CORS use img.get-deck.com
+        Object.defineProperty(globalThis, 'navigator', { value: { language: 'zh-CN' }, configurable: true });
+        assert.equal(configMod.getCardImageUrl(89631139, 'zh'), 'https://cdn.233.momobako.com/ygoimg/sc/89631139.webp');
+        assert.equal(configMod.getCardImageUrl(89631139, 'ja'), 'https://cdn.233.momobako.com/ygoimg/jp/89631139.webp');
+        assert.equal(configMod.getCardImageUrl(89631139, 'en'), 'https://img.get-deck.com/en/89631139');
+        assert.equal(configMod.getCorsCardImageUrl(89631139, 'zh'), 'https://img.get-deck.com/zh/89631139');
+        assert.equal(
+            configMod.resolveFallbackCardImageUrl('https://cdn.233.momobako.com/ygoimg/sc/89631139.webp'),
+            'https://img.get-deck.com/zh/89631139',
+        );
+
+        // 3. fetchApi tries eo-api.get-deck.com first in China, falls back on 5xx/network error, and opens 60s circuit breaker
+        configMod.resetApiCircuitForTests();
+        const hitUrls = [];
+        globalThis.fetch = async (url) => {
+            hitUrls.push(url);
+            if (url.startsWith('https://eo-api.get-deck.com')) {
+                return new Response('Upstream error', { status: 502 });
+            }
+            return Response.json({ deckCount: 12345 });
+        };
+
+        const r1 = await configMod.fetchApi('/stats');
+        assert.equal((await r1.json()).deckCount, 12345);
+        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/stats', 'https://api.get-deck.com/stats']);
+
+        // Second call within 60s cooldown skips eo-api immediately (0 wasted RTT!)
+        hitUrls.length = 0;
+        const r2 = await configMod.fetchApi('/stats');
+        assert.equal((await r2.json()).deckCount, 12345);
+        assert.deepEqual(hitUrls, ['https://api.get-deck.com/stats']);
+    } finally {
+        globalThis.window = origWin;
+        if (origNav) Object.defineProperty(globalThis, 'navigator', origNav);
+    }
 });

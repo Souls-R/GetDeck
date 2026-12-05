@@ -14,7 +14,7 @@ interface ShareModalProps {
     recognizedCards: RecognizedCard[];
 }
 
-import { siteUrl, getCardImageUrl } from '../../config';
+import { siteUrl, getCorsCardImageUrl } from '../../config';
 
 // 分享链接域名配置
 const SHARE_DOMAIN = siteUrl;
@@ -44,14 +44,14 @@ export default function ShareModal({ isOpen, onClose, deckCode, recognizedCards 
         }
     };
 
-    // 加载图片的辅助函数
+    // 加载图片的辅助函数（Canvas 截图必须走带 Access-Control-Allow-Origin 的 img.get-deck.com）
     const loadImage = (baigeId: number): Promise<HTMLImageElement> => {
         return new Promise((resolve, reject) => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
             img.onload = () => resolve(img);
             img.onerror = reject;
-            img.src = getCardImageUrl(baigeId, locale);
+            img.src = getCorsCardImageUrl(baigeId, locale);
         });
     };
 

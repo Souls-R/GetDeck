@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import BottomDrawer from '../components/ui/BottomDrawer';
 import HoloCard from '../components/ui/HoloCard';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
-import { apiUrl, getCardImageUrl } from '../config';
+import { fetchApi, getCardImageUrl, resolveFallbackCardImageUrl } from '../config';
 import { useTranslation } from '@/app/i18n';
 import { CardInfo } from '../types';
 import { cidCardInfoCache, fetchCardInfoByCids, getCardBadges } from '../utils/cardApi';
@@ -72,7 +72,10 @@ function CardItem({
                 <img
                     src={getCardImageUrl(baigeId, locale)}
                     alt={gameId}
-                    crossOrigin="anonymous"
+                    onError={(e) => {
+                        const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
+                        if (fb) e.currentTarget.src = fb;
+                    }}
                     className="w-full h-full object-contain card-image"
                     loading="lazy"
                     draggable={false}
@@ -311,7 +314,7 @@ function DeckContent() {
         setLoading(true);
         setError(null);
 
-        fetch(`${apiUrl}/deck/${encodeURIComponent(normalizedCode)}`)
+        fetchApi(`/deck/${encodeURIComponent(normalizedCode)}`)
             .then(res => {
                 if (!res.ok) throw new Error(t('deck.deckNotFound'));
                 return res.json();

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { RecognizedCard } from '../../types';
 import { globalCardInfoCache, isExtraDeck } from '../../utils/cardApi';
 import { useTranslation } from '@/app/i18n';
-import { getCardImageUrl } from '../../config';
+import { getCardImageUrl, resolveFallbackCardImageUrl } from '../../config';
 
 interface YdkCanvasProps {
     recognizedCards: RecognizedCard[];
@@ -119,7 +119,10 @@ export default function YdkCanvas({ recognizedCards, selectedCardIndex, onCardCl
                     <img
                         src={getCardImageUrl(item.baigeId, locale)}
                         alt={match.name}
-                        crossOrigin="anonymous"
+                        onError={(e) => {
+                            const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
+                            if (fb) e.currentTarget.src = fb;
+                        }}
                         className="w-full h-full object-cover"
                         draggable={false}
                     />

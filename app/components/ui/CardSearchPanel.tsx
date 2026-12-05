@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from '@/app/i18n';
-import { getCardImageUrl } from '../../config';
+import { getCardImageUrl, resolveFallbackCardImageUrl } from '../../config';
 
 export interface SearchResult {
   cid: number;
@@ -111,6 +111,10 @@ export default function CardSearchPanel({ mode, onReplace, onAdd, onClose }: Car
             <img
               src={getCardImageUrl(r.id, locale)}
               alt=""
+              onError={(e) => {
+                const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
+                if (fb) e.currentTarget.src = fb;
+              }}
               className="w-10 h-14 rounded object-cover bg-[var(--background-secondary)] shrink-0"
               loading="lazy"
             />

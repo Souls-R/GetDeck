@@ -409,7 +409,6 @@ export function useRecognition(): UseRecognitionReturn {
                 if (info?.password && !seenIds.has(info.password)) {
                     seenIds.add(info.password);
                     const img = new Image();
-                    img.crossOrigin = 'anonymous';
                     img.src = getCardImageUrl(info.password, localeRef.current);
                 }
             }
