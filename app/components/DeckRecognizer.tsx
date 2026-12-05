@@ -1496,8 +1496,7 @@ export default function DeckRecognizer() {
                             <div className="space-y-3 mb-6">
                                 <p className="text-sm text-foreground leading-relaxed">
                                     {(() => {
-                                        const desc = t('mobile.lowCountDesc', { bold: '\x01', '/bold': '\x02' });
-                                        const parts = desc.split(/\x01|\x02/);
+                                        const parts = t('mobile.lowCountDesc').split(/\{bold\}|\{\/bold\}/);
                                         return <>{parts[0]}<span className="font-bold">{parts[1]}</span>{parts[2]}</>;
                                     })()}
                                 </p>
