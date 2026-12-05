@@ -54,7 +54,9 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
       const resp = await fetch(`${eoApiUrl}${normalizedPath}`, init);
       const contentType = (resp.headers.get('content-type') || '').toLowerCase();
       const isGatewayHtmlError = !resp.ok && contentType.includes('text/html');
-      if (resp.status < 500 && resp.status !== 418 && !isGatewayHtmlError) {
+      const isUpstreamAppJsonError =
+        (resp.status === 500 || resp.status === 503) && contentType.includes('application/json');
+      if ((resp.status < 500 || isUpstreamAppJsonError) && resp.status !== 418 && !isGatewayHtmlError) {
         return resp;
       }
       eoCircuitOpenUntil = Date.now() + EO_CIRCUIT_COOLDOWN_MS;

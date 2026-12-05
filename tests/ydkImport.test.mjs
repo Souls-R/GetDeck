@@ -256,6 +256,27 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
         const r2 = await configMod.fetchApi('/stats');
         assert.equal((await r2.json()).deckCount, 12345);
         assert.deepEqual(hitUrls, ['https://api.get-deck.com/stats']);
+
+        // 4. Business JSON 503/500 from Worker (e.g. Konami outage / accounts cooling down) returns immediately without tripping EO circuit or double-POSTing
+        configMod.resetApiCircuitForTests();
+        hitUrls.length = 0;
+        globalThis.fetch = async (url) => {
+            hitUrls.push(url);
+            if (url.endsWith('/deck-code')) {
+                return Response.json({ error: 'All accounts failed: upstream_http_503' }, { status: 503 });
+            }
+            return Response.json({ deckCount: 999 });
+        };
+
+        const r3 = await configMod.fetchApi('/deck-code', { method: 'POST', body: '{}' });
+        assert.equal(r3.status, 503);
+        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/deck-code']);
+
+        // Subsequent request still uses healthy eo-api (circuit remained closed)
+        hitUrls.length = 0;
+        const r4 = await configMod.fetchApi('/stats');
+        assert.equal((await r4.json()).deckCount, 999);
+        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/stats']);
     } finally {
         globalThis.window = origWin;
         if (origNav) Object.defineProperty(globalThis, 'navigator', origNav);
