@@ -258,7 +258,7 @@ export default function UploadArea({
 
                     {/* 上传区域 - 即使模型在下载也允许上传 */}
                     <div
-                        className={`max-w-xl mx-auto p-8 sm:p-12 rounded-2xl border-2 border-dashed transition-all duration-200 cursor-pointer ${isDragOver
+                        className={`relative max-w-xl mx-auto p-8 sm:p-12 rounded-2xl border-2 border-dashed transition-all duration-200 cursor-pointer ${isDragOver
                             ? 'border-(--primary) bg-(--primary-light) scale-[1.02]'
                             : 'border-(--card-border) hover:border-(--primary) hover:bg-(--background-secondary)'
                             }`}
@@ -267,6 +267,16 @@ export default function UploadArea({
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
                     >
+                        <input
+                            id="deck-upload-input"
+                            type="file"
+                            ref={fileInputRef}
+                            tabIndex={-1}
+                            onClick={(e) => e.stopPropagation()}
+                            className="fixed top-0 left-0 w-px h-px opacity-0 pointer-events-none"
+                            accept={appleTouch ? undefined : 'image/*,.ydk'}
+                            onChange={handleFileChange}
+                        />
                         <div className="flex flex-col items-center gap-4">
                             <label
                                 htmlFor="deck-upload-input"
@@ -586,14 +596,6 @@ export default function UploadArea({
                 </div>
             </footer>
 
-            <input
-                id="deck-upload-input"
-                type="file"
-                ref={fileInputRef}
-                className="sr-only"
-                accept={appleTouch ? undefined : 'image/*,.ydk'}
-                onChange={handleFileChange}
-            />
             <input
                 type="file"
                 ref={ydkFileInputRef}
