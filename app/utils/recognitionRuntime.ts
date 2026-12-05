@@ -1,7 +1,7 @@
 import type * as ortTypes from 'onnxruntime-web/wasm';
 import type { Database, get_phash_raw } from 'core-wasm';
 import manifest from '../../public/model-manifest.json';
-import { fetchBytesWithStallTimeout } from './browserSafe';
+import { fetchBytesWithStallTimeout, isPageHidden, isTransientStreamError, waitUntilPageVisible } from './browserSafe';
 import { loadCardDataRawText } from './cardDataLoader';
 import { loadModel, ModelProgress } from './modelLoader';
 
@@ -85,6 +85,9 @@ async function loadOrtWasmBinary(
         let lastError: unknown = null;
         for (const candidate of candidates) {
             try {
+                if (isPageHidden()) {
+                    await waitUntilPageVisible();
+                }
                 const init: RequestInit = candidate.url.startsWith('/') ? {} : { mode: 'cors' };
                 const bytes = await fetchBytesWithStallTimeout(candidate.url, {
                     init,
@@ -102,6 +105,9 @@ async function loadOrtWasmBinary(
                 return buffer;
             } catch (error) {
                 lastError = error;
+                if (isPageHidden() && isTransientStreamError(error)) {
+                    await waitUntilPageVisible();
+                }
             }
         }
 
@@ -127,9 +133,7 @@ async function initCoreWasm(): Promise<typeof import('core-wasm')> {
     return coreInit;
 }
 
-export function getRecognitionRuntime(): Promise<Runtime> {
-    if (pending) return pending;
-    pending = (async () => {
+async function loadRecognitionRuntimeOnce(): Promise<Runtime> {
         // Track combined download progress across best.onnx and ort-wasm-simd-threaded.wasm.
         const dlState = {
             modelActive: false,
@@ -210,6 +214,23 @@ export function getRecognitionRuntime(): Promise<Runtime> {
             createFloat32Tensor: (data: Float32Array, dims: readonly number[]) =>
                 new ort.Tensor('float32', data, dims),
         };
+}
+
+export function getRecognitionRuntime(): Promise<Runtime> {
+    if (pending) return pending;
+    pending = (async () => {
+        try {
+            return await loadRecognitionRuntimeOnce();
+        } catch (error) {
+            if (!isTransientStreamError(error) && !isPageHidden()) {
+                throw error;
+            }
+            // Stream was aborted while backgrounded (e.g. Android photo picker) or hit a transient drop:
+            // wait until the tab returns to foreground, then silently retry once (already-cached files load in 0ms).
+            await waitUntilPageVisible();
+            await new Promise((r) => setTimeout(r, 200));
+            return await loadRecognitionRuntimeOnce();
+        }
     })().catch((error) => {
         pending = null;
         throw error;

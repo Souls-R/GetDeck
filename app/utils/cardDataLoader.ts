@@ -1,4 +1,4 @@
-import { fetchTextWithStallTimeout } from './browserSafe';
+import { fetchTextWithStallTimeout, isPageHidden, isTransientStreamError, waitUntilPageVisible } from './browserSafe';
 
 export interface CardDataEntry {
     id: number;
@@ -32,34 +32,60 @@ export async function loadCardDataRawText(): Promise<string> {
 
     rawTextPromise = (async () => {
         const cache = await bestEffort(() => caches.open(CACHE_NAME));
-        try {
-            const text = await fetchTextWithStallTimeout(CARD_DATA_PATH, {
-                connectTimeoutMs: 15_000,
-                stallTimeoutMs: 20_000,
-            });
-            if (!text.trimStart().startsWith('[')) {
-                throw new Error('Invalid card database payload');
+        let lastError: unknown = null;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            let hiddenDuringAttempt = isPageHidden();
+            const onVis = () => {
+                if (isPageHidden()) hiddenDuringAttempt = true;
+            };
+            const hasDocListener = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
+            if (attempt > 0) {
+                await waitUntilPageVisible();
+                await new Promise((r) => setTimeout(r, attempt === 1 ? 200 : 600));
+                hiddenDuringAttempt = isPageHidden();
             }
-            rawTextCache = text;
-            if (cache) {
-                await bestEffort(() =>
-                    cache.put(CARD_DATA_PATH, new Response(text, { headers: { 'content-type': 'application/json' } })),
-                );
+            if (hasDocListener) {
+                document.addEventListener('visibilitychange', onVis);
             }
-            return text;
-        } catch (error) {
-            const cachedText = await bestEffort(async () => {
-                const resp = await cache?.match(CARD_DATA_PATH);
-                if (!resp) return undefined;
-                const text = await resp.text();
-                return text.trimStart().startsWith('[') ? text : undefined;
-            });
-            if (cachedText) {
-                rawTextCache = cachedText;
-                return cachedText;
+            try {
+                const text = await fetchTextWithStallTimeout(CARD_DATA_PATH, {
+                    connectTimeoutMs: 15_000,
+                    stallTimeoutMs: 20_000,
+                });
+                if (!text.trimStart().startsWith('[')) {
+                    throw new Error('Invalid card database payload');
+                }
+                rawTextCache = text;
+                if (cache) {
+                    await bestEffort(() =>
+                        cache.put(CARD_DATA_PATH, new Response(text, { headers: { 'content-type': 'application/json' } })),
+                    );
+                }
+                return text;
+            } catch (error) {
+                lastError = error;
+                if (!hiddenDuringAttempt && !isTransientStreamError(error)) {
+                    break;
+                }
+            } finally {
+                if (hasDocListener) {
+                    document.removeEventListener('visibilitychange', onVis);
+                }
             }
-            throw error;
         }
+
+        const cachedText = await bestEffort(async () => {
+            const resp = await cache?.match(CARD_DATA_PATH);
+            if (!resp) return undefined;
+            const text = await resp.text();
+            return text.trimStart().startsWith('[') ? text : undefined;
+        });
+        if (cachedText) {
+            rawTextCache = cachedText;
+            return cachedText;
+        }
+        throw lastError instanceof Error ? lastError : new Error('Failed to load card database');
     })().catch((error) => {
         rawTextPromise = null;
         throw error;

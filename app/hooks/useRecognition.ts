@@ -58,7 +58,7 @@ export interface UseRecognitionReturn {
     setSelectedCardInfo: React.Dispatch<React.SetStateAction<CardInfo | null>>;
     setProcessingStage: React.Dispatch<React.SetStateAction<ProcessingStage>>;
     resetState: () => void;
-    waitForInit: () => Promise<void>;
+    waitForInit: (options?: { silent?: boolean }) => Promise<void>;
     clearInitError: () => void;
     cardInfoVersion: number;
 }
@@ -82,10 +82,13 @@ export function useRecognition(): UseRecognitionReturn {
     const translationRef = useRef(t);
     translationRef.current = t;
     const activeRef = useRef(false);
-    const waitForInit = useCallback(async () => {
+    const waitForInit = useCallback(async (options?: { silent?: boolean }) => {
+        const silent = options?.silent === true;
         if (activeRef.current) {
             setIsInitializing(true);
-            setInitError(null);
+            if (!silent) {
+                setInitError(null);
+            }
         }
         try {
             const runtime = await getRecognitionRuntime();
@@ -97,7 +100,7 @@ export function useRecognition(): UseRecognitionReturn {
             setStatusText(translationRef.current('recognition.ready'));
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            if (activeRef.current) {
+            if (activeRef.current && !silent) {
                 setInitError(message);
                 setStatusText(translationRef.current('recognition.initFailed', { message }));
             }
@@ -143,7 +146,7 @@ export function useRecognition(): UseRecognitionReturn {
 
         let cancelled = false;
         const startWarmup = () => {
-            if (!cancelled) void waitForInit().catch(console.error);
+            if (!cancelled) void waitForInit({ silent: true }).catch(() => {});
         };
 
         let idleId: number | null = null;

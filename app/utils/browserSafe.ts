@@ -34,6 +34,40 @@ export function createTimeoutSignal(ms: number): { signal: AbortSignal; cleanup:
     };
 }
 
+export function isPageHidden(): boolean {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+
+export function waitUntilPageVisible(maxWaitMs = 60_000): Promise<void> {
+    if (!isPageHidden() || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+        return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            resolve();
+        };
+        const onVisibilityChange = () => {
+            if (!isPageHidden()) finish();
+        };
+        const fallbackTimer = setTimeout(finish, maxWaitMs);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+    });
+}
+
+export function isTransientStreamError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const err = error as { name?: string; message?: string };
+    const name = err.name || '';
+    const msg = err.message || '';
+    if (name === 'AbortError' || name === 'TypeError') return true;
+    return /aborted|BodyStreamBuffer|stalled|timed out|Failed to fetch|Load failed|network|incomplete|reset/i.test(msg);
+}
+
 export interface StreamTimeoutOptions {
     init?: RequestInit;
     connectTimeoutMs: number;
@@ -54,6 +88,7 @@ export async function fetchBytesWithStallTimeout(
 
     let connectTimer: ReturnType<typeof setTimeout> | null = null;
     let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    let phase: 'connect' | 'stream' | 'done' = 'connect';
 
     const clearConnectTimer = () => {
         if (connectTimer !== null) {
@@ -69,70 +104,102 @@ export async function fetchBytesWithStallTimeout(
         }
     };
 
+    const armConnectTimer = () => {
+        clearConnectTimer();
+        if (isPageHidden()) return;
+        connectTimer = setTimeout(() => {
+            controller.abort(new Error(`Connect timed out after ${connectTimeoutMs}ms`));
+        }, connectTimeoutMs);
+    };
+
     const armStallTimer = () => {
         clearStallTimer();
+        if (isPageHidden()) return;
         stallTimer = setTimeout(() => {
             controller.abort(new Error(`Download stalled for ${stallTimeoutMs}ms`));
         }, stallTimeoutMs);
     };
 
-    let response: Response;
-    connectTimer = setTimeout(() => {
-        controller.abort(new Error(`Connect timed out after ${connectTimeoutMs}ms`));
-    }, connectTimeoutMs);
-
-    try {
-        response = await fetch(url, { ...init, signal: controller.signal });
-    } finally {
-        clearConnectTimer();
-    }
-
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status} for ${url}`);
-    }
-
-    const totalHeader = Number(response.headers.get('content-length'));
-    const total = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : 0;
-
-    if (!response.body) {
-        armStallTimer();
-        try {
-            const buffer = await response.arrayBuffer();
-            const bytes = new Uint8Array(buffer);
-            onProgress?.(bytes.byteLength, total || bytes.byteLength);
-            return bytes;
-        } finally {
+    const onVisibilityChange = () => {
+        if (isPageHidden()) {
+            clearConnectTimer();
             clearStallTimer();
+        } else if (phase === 'connect') {
+            armConnectTimer();
+        } else if (phase === 'stream') {
+            armStallTimer();
         }
+    };
+
+    const hasDocListener = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
+    if (hasDocListener) {
+        document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-
     try {
-        while (true) {
+        let response: Response;
+        armConnectTimer();
+        try {
+            response = await fetch(url, { ...init, signal: controller.signal });
+        } finally {
+            clearConnectTimer();
+        }
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} for ${url}`);
+        }
+
+        phase = 'stream';
+        const totalHeader = Number(response.headers.get('content-length'));
+        const total = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : 0;
+
+        if (!response.body) {
             armStallTimer();
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.byteLength > 0) {
-                chunks.push(value);
-                received += value.byteLength;
-                onProgress?.(received, total);
+            try {
+                const buffer = await response.arrayBuffer();
+                const bytes = new Uint8Array(buffer);
+                onProgress?.(bytes.byteLength, total || bytes.byteLength);
+                return bytes;
+            } finally {
+                clearStallTimer();
             }
         }
-    } finally {
-        clearStallTimer();
-        reader.releaseLock();
-    }
 
-    const bytes = new Uint8Array(received);
-    let offset = 0;
-    for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+
+        try {
+            while (true) {
+                armStallTimer();
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value && value.byteLength > 0) {
+                    chunks.push(value);
+                    received += value.byteLength;
+                    onProgress?.(received, total);
+                }
+            }
+        } finally {
+            clearStallTimer();
+            reader.releaseLock();
+        }
+
+        const bytes = new Uint8Array(received);
+        let offset = 0;
+        for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.byteLength;
+        }
+        return bytes;
+    } finally {
+        phase = 'done';
+        clearConnectTimer();
+        clearStallTimer();
+        if (hasDocListener) {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        }
     }
-    return bytes;
 }
 
 export async function fetchTextWithStallTimeout(

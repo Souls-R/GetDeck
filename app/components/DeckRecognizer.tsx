@@ -289,11 +289,9 @@ export default function DeckRecognizer() {
 
         setUploadedImage(img);
         if (shouldAutoCrop(img, isMobile)) {
-            // 裁剪不需要等模型就绪：同步打开裁剪器避免闪出过渡空帧，后台并行初始化模型
+            // 裁剪不需要等模型就绪：同步打开裁剪器避免闪出过渡空帧，后台静默预热模型，确认/取消裁剪后再正式等待
             setShowCropper(true);
-            void waitForInit().catch((error) => {
-                console.error('模型初始化失败:', error);
-            });
+            void waitForInit({ silent: true }).catch(() => {});
             return;
         }
         await continueWithUploadedImage(img);
