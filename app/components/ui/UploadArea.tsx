@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Changelog from './Changelog';
 import { apiUrl } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
@@ -16,15 +17,54 @@ interface UploadAreaProps {
     historyCount?: number;
 }
 
+export function extractDeckCodeFromInput(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const urlMatch = trimmed.match(/[?&]code=([a-z0-9]{6,12})\b/i);
+    if (urlMatch) return urlMatch[1].toLowerCase();
+    if (/^[a-z0-9]{6,12}$/i.test(trimmed)) return trimmed.toLowerCase();
+    const tokenMatch = trimmed.match(/\b([a-z0-9]{7})\b/i);
+    return tokenMatch ? tokenMatch[1].toLowerCase() : null;
+}
+
 export default function UploadArea({ isInitializing, modelDownloadProgress, onFileSelect, onYdkImport, onHistoryClick, onQuickStart, historyCount = 0 }: UploadAreaProps) {
     const { t } = useTranslation();
+    const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const ydkFileInputRef = useRef<HTMLInputElement>(null);
+    const deckCodeFormRef = useRef<HTMLFormElement>(null);
+    const deckCodeInputRef = useRef<HTMLInputElement>(null);
     const [isDragOver, setIsDragOver] = useState(false);
     const [deckCount, setDeckCount] = useState<number | null>(null);
     const [showYdkModal, setShowYdkModal] = useState(false);
     const [ydkText, setYdkText] = useState('');
+    const [showDeckCodeInput, setShowDeckCodeInput] = useState(false);
+    const [deckCodeInput, setDeckCodeInput] = useState('');
     const [appleTouch, setAppleTouch] = useState(false);
+
+    useEffect(() => {
+        if (!showDeckCodeInput) return;
+        const rafId = requestAnimationFrame(() => {
+            deckCodeInputRef.current?.focus({ preventScroll: true });
+        });
+        const handlePointerDownOutside = (event: PointerEvent) => {
+            if (!deckCodeFormRef.current?.contains(event.target as Node)) {
+                setShowDeckCodeInput(false);
+            }
+        };
+        document.addEventListener('pointerdown', handlePointerDownOutside);
+        return () => {
+            cancelAnimationFrame(rafId);
+            document.removeEventListener('pointerdown', handlePointerDownOutside);
+        };
+    }, [showDeckCodeInput]);
+
+    const parsedDeckCode = extractDeckCodeFromInput(deckCodeInput);
+    const handleDeckCodeSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!parsedDeckCode) return;
+        router.push(`/deck/?code=${encodeURIComponent(parsedDeckCode)}`);
+    };
 
     useEffect(() => {
         setAppleTouch(isAppleTouchDevice());
@@ -239,24 +279,106 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                         </div>
                     </div>
 
-                    {/* 历史记录入口 */}
-                    {onHistoryClick && historyCount > 0 && (
-                        <button
+                    {/* 历史记录 & 卡组码查询 */}
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                        {onHistoryClick && historyCount > 0 && (
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onHistoryClick();
+                                }}
+                                className="inline-flex h-[38px] items-center gap-2 px-4 rounded-lg bg-(--background-secondary) border border-(--card-border) text-sm text-(--foreground-muted) hover:text-(--foreground) hover:border-(--foreground-muted) transition-all cursor-pointer"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                {t('upload.history')}
+                                <span className="px-1.5 py-0.5 rounded bg-(--card-border) text-xs">
+                                    {historyCount}
+                                </span>
+                            </button>
+                        )}
+
+                        <form
+                            ref={deckCodeFormRef}
+                            onSubmit={handleDeckCodeSubmit}
+                            role={!showDeckCodeInput ? 'button' : undefined}
+                            tabIndex={!showDeckCodeInput ? 0 : undefined}
                             onClick={(e) => {
-                                e.stopPropagation();
-                                onHistoryClick();
+                                if (!showDeckCodeInput) {
+                                    e.stopPropagation();
+                                    setShowDeckCodeInput(true);
+                                }
                             }}
-                            className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--background-secondary) border border-(--card-border) text-sm text-(--foreground-muted) hover:text-(--foreground) hover:border-(--foreground-muted) transition-all"
+                            onKeyDown={(e) => {
+                                if (!showDeckCodeInput && (e.key === 'Enter' || e.key === ' ')) {
+                                    e.preventDefault();
+                                    setShowDeckCodeInput(true);
+                                }
+                            }}
+                            className={`inline-flex h-[38px] items-center overflow-hidden rounded-lg bg-(--background-secondary) border text-sm transition-[border-color,padding,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                showDeckCodeInput
+                                    ? 'border-(--foreground-muted)/60 text-(--foreground) px-3'
+                                    : 'border-(--card-border) text-(--foreground-muted) hover:text-(--foreground) hover:border-(--foreground-muted) px-4 cursor-pointer'
+                            }`}
                         >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            <svg className="w-4 h-4 shrink-0 text-current" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                             </svg>
-                            {t('upload.history')}
-                            <span className="px-1.5 py-0.5 rounded bg-(--card-border) text-xs">
-                                {historyCount}
+
+                            <span
+                                className={`grid transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                    showDeckCodeInput
+                                        ? 'grid-cols-[0fr] opacity-0 ml-0 pointer-events-none'
+                                        : 'grid-cols-[1fr] opacity-100 ml-2'
+                                }`}
+                                aria-hidden={showDeckCodeInput}
+                            >
+                                <span className="overflow-hidden whitespace-nowrap">
+                                    {t('upload.deckCodeLookup')}
+                                </span>
                             </span>
-                        </button>
-                    )}
+
+                            <div
+                                className={`grid transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                    showDeckCodeInput
+                                        ? 'grid-cols-[1fr] opacity-100 ml-2'
+                                        : 'grid-cols-[0fr] opacity-0 ml-0 pointer-events-none'
+                                }`}
+                                aria-hidden={!showDeckCodeInput}
+                            >
+                                <div className="overflow-hidden flex items-center gap-1.5 whitespace-nowrap">
+                                    <input
+                                        ref={deckCodeInputRef}
+                                        type="text"
+                                        tabIndex={showDeckCodeInput ? 0 : -1}
+                                        value={deckCodeInput}
+                                        onChange={(e) => setDeckCodeInput(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Escape') {
+                                                e.stopPropagation();
+                                                setShowDeckCodeInput(false);
+                                                setDeckCodeInput('');
+                                            }
+                                        }}
+                                        placeholder={t('deck.lookupPlaceholder')}
+                                        maxLength={64}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        className="w-36 sm:w-44 bg-transparent text-sm text-(--foreground) placeholder:text-(--foreground-subtle) focus:outline-none"
+                                    />
+                                    <button
+                                        type="submit"
+                                        tabIndex={showDeckCodeInput ? 0 : -1}
+                                        disabled={!parsedDeckCode}
+                                        className="shrink-0 px-2 py-0.5 rounded text-sm text-(--foreground-muted) hover:text-(--foreground) hover:bg-(--background-tertiary) disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-(--foreground-muted) transition-colors cursor-pointer disabled:cursor-default"
+                                    >
+                                        {t('upload.viewDeckCode')} →
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </section>
 

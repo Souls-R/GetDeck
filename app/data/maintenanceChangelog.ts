@@ -18,6 +18,11 @@ export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
         date: '2026.12.05',
         items: [
             {
+                zh: '添加了卡组码查询功能，现在可以查看任意卡组码的内容了~',
+                ja: 'デッキコード照会機能を追加し、任意のデッキコードの内容を確認できるようになりました~',
+                en: 'Added deck code lookup so you can now view the contents of any deck code~',
+            },
+            {
                 zh: '优化异画映射逻辑，修复卡组包含异画、超框卡时，生成的卡组码会有遗漏的问题',
                 ja: '絵違いマッピングを改善し、絵違い・オーバーフレームカードを含むデッキでデッキコードに抜けが生じる問題を修正',
                 en: 'Improved alt-art mapping to fix missing cards in generated deck codes when alt-art or overframe cards are included',

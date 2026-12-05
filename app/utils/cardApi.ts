@@ -3,6 +3,7 @@ import { Locale } from '../i18n/index';
 import { createTimeoutSignal } from './browserSafe';
 
 export const globalCardInfoCache: Record<string, CardInfo> = {};
+export const cidCardInfoCache: Record<string, CardInfo> = {};
 const pendingRequests: Record<string, Promise<void> | undefined> = {};
 
 const API_BASE = 'https://api.get-deck.com/cards/query';
@@ -388,6 +389,82 @@ export async function fetchCardInfoByPasswords(
   }
 
   return result;
+}
+
+async function resolveMissingCidViaYgocdb(cid: number): Promise<any | null> {
+  const { signal, cleanup } = createTimeoutSignal(6000);
+  try {
+    const res = await fetch(`${YGOCDB_SEARCH_BASE}${encodeURIComponent(String(cid))}`, { signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = Array.isArray(data?.result) ? data.result : [];
+    return list.find((r: any) => Number(r.cid) === cid) || null;
+  } catch {
+    return null;
+  } finally {
+    cleanup();
+  }
+}
+
+export async function fetchCardInfoByCids(
+  cids: (string | number)[]
+): Promise<Record<string, CardInfo>> {
+  const uniqueNumericCids = [...new Set(
+    cids
+      .map((raw) => Number(String(raw).trim()))
+      .filter((cid) => Number.isSafeInteger(cid) && cid > 0)
+  )];
+  const missingCids = uniqueNumericCids.filter((cid) => !cidCardInfoCache[String(cid)]);
+  if (missingCids.length === 0) return cidCardInfoCache;
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: missingCids }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const cards = data.cards || {};
+      for (const cid of missingCids) {
+        const key = String(cid);
+        const apiCard = cards[key];
+        if (apiCard) {
+          const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.ja || apiCard.name?.en || key;
+          const info = buildCardInfo(apiCard, zhName);
+          cidCardInfoCache[key] = info;
+          if (zhName && !globalCardInfoCache[zhName]) {
+            globalCardInfoCache[zhName] = info;
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('fetchCardInfoByCids failed:', e);
+  }
+
+  const stillMissing = missingCids.filter((cid) => !cidCardInfoCache[String(cid)]);
+  if (stillMissing.length > 0) {
+    const CONCURRENCY = 5;
+    for (let i = 0; i < stillMissing.length; i += CONCURRENCY) {
+      const batch = stillMissing.slice(i, i + CONCURRENCY);
+      const batchResults = await Promise.all(
+        batch.map(async (cid) => ({ cid, hit: await resolveMissingCidViaYgocdb(cid) }))
+      );
+      for (const { cid, hit } of batchResults) {
+        const key = String(cid);
+        if (hit) {
+          const built = buildCardInfoFromYgocdb(hit, Number(hit.id) || 0);
+          cidCardInfoCache[key] = built.cardInfo;
+          if (built.name && !globalCardInfoCache[built.name]) {
+            globalCardInfoCache[built.name] = built.cardInfo;
+          }
+        }
+      }
+    }
+  }
+
+  return cidCardInfoCache;
 }
 
 export function isExtraDeck(info: CardInfo | null | undefined): boolean {

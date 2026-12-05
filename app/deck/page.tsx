@@ -1,17 +1,27 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import BottomDrawer from '../components/ui/BottomDrawer';
 import HoloCard from '../components/ui/HoloCard';
-import { apiUrl, siteUrl, getCardImageUrl } from '../config';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher';
+import { apiUrl, getCardImageUrl } from '../config';
 import { useTranslation } from '@/app/i18n';
 import { CardInfo } from '../types';
-import { globalCardInfoCache, fetchCardInfoBatch, isExtraDeck, getCardBadges } from '../utils/cardApi';
-import { loadCardDataMap, type CardDataEntry } from '../utils/cardDataLoader';
+import { cidCardInfoCache, fetchCardInfoByCids, getCardBadges } from '../utils/cardApi';
 import { getLocalizedCardName, getLocalizedCardText } from '../i18n/cardName';
+
+function extractDeckCodeInput(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const urlMatch = trimmed.match(/[?&]code=([a-z0-9]{6,12})\b/i);
+    if (urlMatch) return urlMatch[1].toLowerCase();
+    if (/^[a-z0-9]{6,12}$/i.test(trimmed)) return trimmed.toLowerCase();
+    const tokenMatch = trimmed.match(/\b([a-z0-9]{7})\b/i);
+    return tokenMatch ? tokenMatch[1].toLowerCase() : null;
+}
 
 interface DeckData {
     monsters: string[];
@@ -26,12 +36,6 @@ interface DeckResponse {
     deck: DeckData;
     card_count: number;
     created_at: number;
-}
-
-// 通过游戏ID获取卡片数据条目
-async function getCardDataById(gameId: string): Promise<CardDataEntry | null> {
-    const map = await loadCardDataMap();
-    return map.get(Number(gameId)) || null;
 }
 
 // 格式化卡片描述文字
@@ -99,12 +103,14 @@ function CardDetailPanel({
         let cancelled = false;
         (async () => {
             setLoading(true);
-            const cdEntry = await getCardDataById(gameId);
-            if (cancelled) return;
-            if (cdEntry) {
-                setCardName(cdEntry.name);
-                setCardInfo(globalCardInfoCache[cdEntry.name] || null);
+            let info = cidCardInfoCache[gameId] || null;
+            if (!info) {
+                const map = await fetchCardInfoByCids([gameId]);
+                info = map[gameId] || null;
             }
+            if (cancelled) return;
+            setCardInfo(info);
+            setCardName(info?.name?.zh || gameId);
             setLoading(false);
         })();
         return () => { cancelled = true; };
@@ -132,8 +138,12 @@ function CardDetailPanel({
             <div className="p-6 border-b border-[var(--card-border)] bg-gradient-card">
                 <div className="flex items-center justify-between gap-3 mb-2">
                     <h2
-                        onClick={() => window.open(`https://ygocdb.com/card/${cardInfo.password}`, '_blank')}
-                        className="text-xl font-bold text-[var(--foreground)] line-clamp-2 leading-tight flex-1 min-w-0 cursor-pointer hover:text-[var(--primary)] transition-colors"
+                        onClick={() => {
+                            if (cardInfo.password > 0) {
+                                window.open(`https://ygocdb.com/card/${cardInfo.password}`, '_blank');
+                            }
+                        }}
+                        className={`text-xl font-bold text-[var(--foreground)] line-clamp-2 leading-tight flex-1 min-w-0 ${cardInfo.password > 0 ? 'cursor-pointer hover:text-[var(--primary)] transition-colors' : ''}`}
                     >
                         {getLocalizedCardName(cardInfo, cardName, locale)}
                     </h2>
@@ -179,12 +189,14 @@ function CardDetailPanel({
 
 function DeckContent() {
     const { t, locale } = useTranslation();
+    const router = useRouter();
     const searchParams = useSearchParams();
     const deckCode = searchParams.get('code');
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [deckData, setDeckData] = useState<DeckResponse | null>(null);
+    const [lookupInput, setLookupInput] = useState(deckCode || '');
     const [copied, setCopied] = useState(false);
     const [selectedCardIndex, setSelectedCardIndex] = useState(-1);
     const [isExportingYdk, setIsExportingYdk] = useState(false);
@@ -266,37 +278,56 @@ function DeckContent() {
         setIsDragging(false);
     }, []);
 
+    useEffect(() => {
+        setLookupInput(deckCode || '');
+    }, [deckCode]);
+
+    const parsedLookupCode = extractDeckCodeInput(lookupInput);
+    const handleLookupSubmit = useCallback((e: React.FormEvent) => {
+        e.preventDefault();
+        if (!parsedLookupCode) return;
+        router.push(`/deck/?code=${encodeURIComponent(parsedLookupCode)}`);
+    }, [parsedLookupCode, router]);
+
     // 加载卡组数据
     useEffect(() => {
-        if (!deckCode) {
+        const normalizedCode = deckCode ? extractDeckCodeInput(deckCode) : null;
+        setDeckData(null);
+        setSelectedCardIndex(-1);
+
+        if (!deckCode || !deckCode.trim()) {
             setLoading(false);
-            setError(t('deck.missingCode'));
+            setError(null);
             return;
         }
 
+        if (!normalizedCode) {
+            setLoading(false);
+            setError(t('deck.deckNotFound'));
+            return;
+        }
+
+        let cancelled = false;
         setLoading(true);
         setError(null);
 
-        fetch(`${apiUrl}/deck/${deckCode}`, {
-            headers: {
-                'Origin': siteUrl,
-                'Referer': `${siteUrl}/`,
-            }
-        })
+        fetch(`${apiUrl}/deck/${encodeURIComponent(normalizedCode)}`)
             .then(res => {
                 if (!res.ok) throw new Error(t('deck.deckNotFound'));
                 return res.json();
             })
             .then((data: DeckResponse) => {
-                setDeckData(data);
+                if (!cancelled) setDeckData(data);
             })
             .catch(err => {
-                setError(err.message || t('deck.loadFailed'));
+                if (!cancelled) setError(err.message || t('deck.loadFailed'));
             })
             .finally(() => {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             });
-    }, [deckCode]);
+
+        return () => { cancelled = true; };
+    }, [deckCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // 复制卡组码
     const handleCopy = useCallback(() => {
@@ -312,40 +343,31 @@ function DeckContent() {
         setIsExportingYdk(true);
 
         try {
-            const allGameIds = [
+            const mainGameIds = [
                 ...(deckData.deck.monsters || []),
                 ...(deckData.deck.spells || []),
                 ...(deckData.deck.traps || []),
-                ...(deckData.deck.extra || []),
             ];
+            const extraGameIds = [...(deckData.deck.extra || [])];
+            const sideGameIds = [...(deckData.deck.side || [])];
+            const allGameIds = [...mainGameIds, ...extraGameIds, ...sideGameIds];
 
-            // Batch fetch all card info
-            const cardDataMap = await loadCardDataMap();
-            const entries: { id: number; name: string }[] = [];
-            for (const gameId of [...new Set(allGameIds)]) {
-                const card = cardDataMap.get(Number(gameId));
-                if (card) entries.push({ id: card.id, name: card.name });
-            }
-            await fetchCardInfoBatch(entries);
+            const infoMap = await fetchCardInfoByCids(allGameIds);
 
-            const mainIds: number[] = [];
-            const extraIds: number[] = [];
-
-            for (const gameId of allGameIds) {
-                const card = cardDataMap.get(Number(gameId));
-                if (!card) continue;
-                const info = globalCardInfoCache[card.name];
-                const baigeId = info?.password;
-                if (!baigeId) continue;
-
-                if (isExtraDeck(info)) {
-                    extraIds.push(baigeId);
-                } else {
-                    mainIds.push(baigeId);
+            const toPasswords = (ids: string[]) => {
+                const out: number[] = [];
+                for (const cid of ids) {
+                    const pw = infoMap[cid]?.password;
+                    if (pw && pw > 0) out.push(pw);
                 }
-            }
+                return out;
+            };
 
-            const ydk = `#created by GetDeck\n#main\n${mainIds.join('\n')}\n#extra\n${extraIds.join('\n')}\n!side\n`;
+            const mainIds = toPasswords(mainGameIds);
+            const extraIds = toPasswords(extraGameIds);
+            const sideIds = toPasswords(sideGameIds);
+
+            const ydk = `#created by GetDeck\n#main\n${mainIds.join('\n')}\n#extra\n${extraIds.join('\n')}\n!side\n${sideIds.join('\n')}\n`;
 
             navigator.clipboard.writeText(ydk).catch(() => {});
 
@@ -357,7 +379,7 @@ function DeckContent() {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = 'deck.ydk';
+                a.download = `${deckData.deck_code || 'deck'}.ydk`;
                 a.click();
                 URL.revokeObjectURL(url);
             }
@@ -377,43 +399,47 @@ function DeckContent() {
     ] : [];
 
     const extraDeck = deckData?.deck.extra || [];
+    const sideDeck = deckData?.deck.side || [];
 
     // 合并所有卡片用于索引
-    const allCards = [...mainDeck, ...extraDeck];
+    const allCards = [...mainDeck, ...extraDeck, ...sideDeck];
     const extraStart = mainDeck.length;
+    const sideStart = mainDeck.length + extraDeck.length;
+
+    const deckSummaryText = sideDeck.length > 0
+        ? t('deck.mainExtraSideSummary', { main: mainDeck.length, extra: extraDeck.length, side: sideDeck.length })
+        : t('deck.mainExtraSummary', { main: mainDeck.length, extra: extraDeck.length });
 
     const selectedGameId = selectedCardIndex >= 0 ? allCards[selectedCardIndex] : null;
 
-    // 加载卡片名称 + 批量获取卡片信息
+    // 加载卡片名称 + 批量获取卡片信息（直接按 Konami CID 查询，支持 OCG/TCG 实卡）
     useEffect(() => {
-        if (allCards.length === 0) return;
+        if (!deckData || allCards.length === 0) {
+            setCardNameMap(new Map());
+            setBaigeIdMap(new Map());
+            return;
+        }
+        let cancelled = false;
         const uniqueIds = [...new Set(allCards)];
         (async () => {
-            const cardDataMap = await loadCardDataMap();
-            const newMap = new Map<string, string>();
-            const entries: { id: number; name: string }[] = [];
-            for (const gameId of uniqueIds) {
-                const card = cardDataMap.get(Number(gameId));
-                if (card) {
-                    newMap.set(gameId, card.name);
-                    entries.push({ id: card.id, name: card.name });
-                }
-            }
-            setCardNameMap(newMap);
-            await fetchCardInfoBatch(entries);
-            // Update names and baigeIds after cache populated
+            const infoMap = await fetchCardInfoByCids(uniqueIds);
+            if (cancelled) return;
+            const nameMap = new Map<string, string>();
             const idMap = new Map<string, number>();
-            for (const [gameId, zhName] of newMap) {
-                const info = globalCardInfoCache[zhName];
+            for (const gameId of uniqueIds) {
+                const info = infoMap[gameId];
                 if (info) {
-                    newMap.set(gameId, getLocalizedCardName(info, zhName, locale));
-                    if (info.password) idMap.set(gameId, info.password);
+                    nameMap.set(gameId, getLocalizedCardName(info, info.name?.zh || gameId, locale));
+                    if (info.password > 0) idMap.set(gameId, info.password);
+                } else {
+                    nameMap.set(gameId, gameId);
                 }
             }
-            setCardNameMap(new Map(newMap));
+            setCardNameMap(nameMap);
             setBaigeIdMap(idMap);
         })();
-    }, [deckData]); // eslint-disable-line react-hooks/exhaustive-deps
+        return () => { cancelled = true; };
+    }, [deckData, locale]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // 合并相同卡片用于列表显示
     const cardGroups: { name: string; count: number; indices: number[] }[] = [];
@@ -460,7 +486,7 @@ function DeckContent() {
                                 <div>
                                     <p className="text-sm font-bold font-mono text-[var(--primary)]">{deckData.deck_code}</p>
                                     <p className="text-xs text-[var(--foreground-muted)]">
-                                        {t('deck.mainExtraSummary', { main: mainDeck.length, extra: extraDeck.length })}
+                                        {deckSummaryText}
                                     </p>
                                 </div>
                             </div>
@@ -468,55 +494,62 @@ function DeckContent() {
                     )}
                 </div>
 
-                {deckData && (
-                    <div className="flex items-center gap-2">
-                        {/* 缩放控件 */}
-                        <div className="hidden lg:flex items-center gap-1">
-                            <button
-                                onClick={handleZoomOut}
-                                className="p-1.5 rounded-lg hover:bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
-                                title={t('deck.zoomOut')}
+                <div className="flex items-center gap-2 sm:gap-3">
+                    {deckData && (
+                        <>
+                            {/* 顶部卡组码切换 */}
+                            <form
+                                onSubmit={handleLookupSubmit}
+                                className="flex items-center gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--background-secondary)] px-2.5 py-1 focus-within:border-[var(--foreground-muted)] transition-colors w-36 sm:w-44"
                             >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-                                </svg>
-                            </button>
-                            <span className="text-xs text-[var(--foreground-muted)] bg-[var(--background-secondary)] px-2 py-1 rounded min-w-[48px] text-center">
-                                {Math.round((cardWidth / 70) * 100)}%
-                            </span>
-                            <button
-                                onClick={handleZoomIn}
-                                className="p-1.5 rounded-lg hover:bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
-                                title={t('deck.zoomIn')}
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                </svg>
-                            </button>
-                        </div>
+                                <input
+                                    type="text"
+                                    value={lookupInput}
+                                    onChange={(e) => setLookupInput(e.target.value)}
+                                    placeholder={t('deck.lookupPlaceholder')}
+                                    maxLength={64}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    className="flex-1 min-w-0 bg-transparent text-xs text-[var(--foreground)] placeholder:text-[var(--foreground-subtle)] focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={!parsedLookupCode}
+                                    className="shrink-0 text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default"
+                                    title={t('deck.lookupSubmit')}
+                                >
+                                    →
+                                </button>
+                            </form>
 
-                        <button
-                            onClick={handleCopy}
-                            className="btn-primary flex items-center gap-2 py-1.5 text-sm"
-                        >
-                            {/* {copied ? (
-                                <>
+                            {/* 缩放控件 */}
+                            <div className="hidden lg:flex items-center gap-1">
+                                <button
+                                    onClick={handleZoomOut}
+                                    className="p-1.5 rounded-lg hover:bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+                                    title={t('deck.zoomOut')}
+                                >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
                                     </svg>
-                                    已复制
-                                </>
-                            ) : (
-                                <>
+                                </button>
+                                <span className="text-xs text-[var(--foreground-muted)] bg-[var(--background-secondary)] px-2 py-1 rounded min-w-[48px] text-center">
+                                    {Math.round((cardWidth / 70) * 100)}%
+                                </span>
+                                <button
+                                    onClick={handleZoomIn}
+                                    className="p-1.5 rounded-lg hover:bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+                                    title={t('deck.zoomIn')}
+                                >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                     </svg>
-                                    <span className="hidden sm:inline">复制卡组码</span>
-                                </>
-                            )} */}
-                        </button>
-                    </div>
-                )}
+                                </button>
+                            </div>
+                        </>
+                    )}
+                    <LanguageSwitcher />
+                </div>
             </header>
 
             {/* Content */}
@@ -526,17 +559,43 @@ function DeckContent() {
                         <div className="w-10 h-10 rounded-full border-2 border-[var(--card-border)] border-t-[var(--primary)] animate-spin mb-4" />
                         <p className="text-[var(--foreground-muted)]">{t('deck.loadingDeck')}</p>
                     </div>
-                ) : error ? (
-                    <div className="flex-1 flex flex-col items-center justify-center">
-                        <svg className="w-16 h-16 text-[var(--foreground-muted)] mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <p className="text-[var(--foreground)] font-medium mb-2">{error}</p>
-                        <Link href="/" className="text-sm text-[var(--primary)] hover:underline">
-                            {t('deck.backToHome')}
-                        </Link>
+                ) : !deckData ? (
+                    <div className="flex-1 flex flex-col items-center justify-center px-4">
+                        <div className="w-full max-w-sm space-y-4 text-center">
+                            <p className="text-sm text-[var(--foreground-muted)]">
+                                {error || t('upload.deckCodePlaceholder')}
+                            </p>
+                            <form
+                                onSubmit={handleLookupSubmit}
+                                className="flex items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] px-3.5 py-2.5 focus-within:border-[var(--foreground-muted)] transition-colors"
+                            >
+                                <input
+                                    type="text"
+                                    value={lookupInput}
+                                    onChange={(e) => setLookupInput(e.target.value)}
+                                    placeholder={t('deck.lookupPlaceholder')}
+                                    maxLength={64}
+                                    autoFocus
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    className="flex-1 min-w-0 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--foreground-subtle)] focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={!parsedLookupCode}
+                                    className="shrink-0 px-3 py-1 rounded-lg text-sm text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default"
+                                >
+                                    {t('deck.lookupSubmit')} →
+                                </button>
+                            </form>
+                            <div>
+                                <Link href="/" className="text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors">
+                                    ← {t('deck.backToHome')}
+                                </Link>
+                            </div>
+                        </div>
                     </div>
-                ) : deckData ? (
+                ) : (
                     <>
                         {/* 左侧：卡组展示区 */}
                         <div className="flex-1 flex flex-col overflow-hidden bg-[var(--background-secondary)]">
@@ -621,6 +680,39 @@ function DeckContent() {
                                             </div>
                                         </div>
                                     )}
+
+                                    {/* 副卡组 */}
+                                    {sideDeck.length > 0 && (
+                                        <div className="space-y-2">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-1 h-4 rounded-full bg-neutral-400 dark:bg-neutral-500" />
+                                                <span className="text-xs font-medium text-[var(--foreground-muted)]">{t('deck.sideDeck')}</span>
+                                                <span className="text-xs text-[var(--foreground-muted)]">{sideDeck.length}</span>
+                                            </div>
+                                            <div
+                                                className="grid gap-0.5"
+                                                style={{
+                                                    gridTemplateColumns: isMobile 
+                                                        ? 'repeat(5, minmax(0, 1fr))' 
+                                                        : `repeat(auto-fill, minmax(${cardWidth}px, 1fr))`
+                                                }}
+                                            >
+                                                {sideDeck.map((cid, i) => (
+                                                    <CardItem
+                                                        key={`side-${cid}-${i}`}
+                                                        gameId={cid}
+                                                        baigeId={baigeIdMap.get(cid) || null}
+                                                        onClick={() => {
+                                                            setSelectedCardIndex(sideStart + i);
+                                                            if (isMobile) setShowCardDetailDrawer(true);
+                                                        }}
+                                                        isSelected={selectedCardIndex === sideStart + i}
+                                                        locale={locale}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -644,7 +736,7 @@ function DeckContent() {
                                                 <div>
                                                     <h2 className="text-base font-bold text-[var(--foreground)]">{t('deck.deckDetail')}</h2>
                                                     <p className="text-xs text-[var(--foreground-muted)]">
-                                                        {t('deck.mainExtraSummary', { main: mainDeck.length, extra: extraDeck.length })}
+                                                        {deckSummaryText}
                                                     </p>
                                                 </div>
                                             </div>
@@ -769,7 +861,7 @@ function DeckContent() {
                             )}
                         </div>
                     </>
-                ) : null}
+                )}
             </div>
 
             {/* 移动端底部工具栏 */}
@@ -852,7 +944,7 @@ function DeckContent() {
                                 <div>
                                     <h2 className="text-base font-bold text-[var(--foreground)]">{t('deck.deckDetail')}</h2>
                                     <p className="text-xs text-[var(--foreground-muted)]">
-                                        {t('deck.mainExtraSummary', { main: mainDeck.length, extra: extraDeck.length })}
+                                        {deckSummaryText}
                                     </p>
                                 </div>
                             </div>
