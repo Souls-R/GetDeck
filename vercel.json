@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/ort-wasm-simd-threaded.1.23.2.mjs",
+      "source": "/ort-wasm-simd-threaded.1.23.2.js",
       "headers": [
         {
           "key": "Cache-Control",
