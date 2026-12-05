@@ -289,8 +289,16 @@ export default function DeckRecognizer() {
         }
 
         setUploadedImage(img);
+        if (shouldAutoCrop(img, isMobile)) {
+            // 裁剪不需要等模型就绪：同步打开裁剪器避免闪出过渡空帧，后台并行初始化模型
+            setShowCropper(true);
+            void waitForInit().catch((error) => {
+                console.error('模型初始化失败:', error);
+            });
+            return;
+        }
         await continueWithUploadedImage(img);
-    }, [resetState, clearInitError, continueWithUploadedImage, t]);
+    }, [resetState, clearInitError, isMobile, waitForInit, continueWithUploadedImage, t]);
 
     // 处理 YDK 导入
     const handleYdkImport = useCallback(async (ydkText: string) => {
@@ -1089,13 +1097,17 @@ export default function DeckRecognizer() {
         if (!uploadedImage) return;
         try {
             const croppedImage = await getCroppedImg(uploadedImage.src, croppedAreaPixels);
-            setOriginalImage(croppedImage);
             setShowCropper(false);
             resetState();
             setForcePendulumMode(false);
             setSelectedCardArtwork(null);
-            // 模型已在 handleFile 中等待完成，可直接处理
-            processImageRef.current(croppedImage);
+            try {
+                await waitForInit();
+                setOriginalImage(croppedImage);
+                processImageRef.current(croppedImage);
+            } catch (error) {
+                console.error('模型初始化失败:', error);
+            }
         } catch (error: any) {
             console.error('裁剪失败:', error);
         }
@@ -1105,9 +1117,15 @@ export default function DeckRecognizer() {
         setShowCropper(false);
         // 如果取消裁剪且没有已处理的图片，直接使用原图
         if (uploadedImage && !originalImage) {
-            setOriginalImage(uploadedImage);
-            // 模型已在 handleFile 中等待完成，可直接处理
-            processImageRef.current(uploadedImage);
+            void (async () => {
+                try {
+                    await waitForInit();
+                    setOriginalImage(uploadedImage);
+                    processImageRef.current(uploadedImage);
+                } catch (error) {
+                    console.error('模型初始化失败:', error);
+                }
+            })();
         }
     };
 
@@ -1160,7 +1178,41 @@ export default function DeckRecognizer() {
                 {/* 等待模型加载 / 加载失败恢复界面 - 已上传图片但尚未进入裁剪或画布时始终覆盖，彻底杜绝白屏 */}
                 {uploadedImage && !originalImage && !showCropper && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center bg-(--background) px-4">
-                        {isInitializing ? (
+                        {initError && !isInitializing ? (
+                            <div className="max-w-md w-full rounded-2xl bg-(--card-bg) border border-(--card-border) shadow-xl p-6 text-center">
+                                <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-500/15 flex items-center justify-center">
+                                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
+                                </div>
+                                <h3 className="text-lg font-bold text-(--foreground) mb-2">
+                                    {t('recognition.loadErrorTitle')}
+                                </h3>
+                                <p className="text-xs font-mono text-(--foreground-muted) bg-(--background-secondary) rounded-lg px-3 py-2 mb-3 break-all">
+                                    {initError}
+                                </p>
+                                <p className="text-sm text-(--foreground-muted) mb-6">
+                                    {t('recognition.loadErrorHint')}
+                                </p>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={() => {
+                                            setUploadedImage(null);
+                                            clearInitError();
+                                        }}
+                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--background-secondary) text-(--foreground) font-medium hover:bg-(--card-border) transition-colors cursor-pointer"
+                                    >
+                                        {t('recognition.backToUpload')}
+                                    </button>
+                                    <button
+                                        onClick={() => void continueWithUploadedImage(uploadedImage)}
+                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) text-white font-medium hover:bg-(--primary-hover) transition-colors cursor-pointer shadow-lg shadow-(--primary)/20"
+                                    >
+                                        {t('recognition.retryLoad')}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
                             <div className="flex flex-col items-center gap-4 p-8">
                                 <div className="w-12 h-12 rounded-full border-3 border-(--card-border) border-t-(--primary) animate-spin"></div>
                                 <div className="text-center">
@@ -1184,42 +1236,6 @@ export default function DeckRecognizer() {
                                 <p className="text-xs text-(--foreground-subtle) mt-2">
                                     {t('recognition.imageReady')}
                                 </p>
-                            </div>
-                        ) : (
-                            <div className="max-w-md w-full rounded-2xl bg-(--card-bg) border border-(--card-border) shadow-xl p-6 text-center">
-                                <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-500/15 flex items-center justify-center">
-                                    <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                    </svg>
-                                </div>
-                                <h3 className="text-lg font-bold text-(--foreground) mb-2">
-                                    {t('recognition.loadErrorTitle')}
-                                </h3>
-                                {initError && (
-                                    <p className="text-xs font-mono text-(--foreground-muted) bg-(--background-secondary) rounded-lg px-3 py-2 mb-3 break-all">
-                                        {initError}
-                                    </p>
-                                )}
-                                <p className="text-sm text-(--foreground-muted) mb-6">
-                                    {t('recognition.loadErrorHint')}
-                                </p>
-                                <div className="flex gap-3">
-                                    <button
-                                        onClick={() => {
-                                            setUploadedImage(null);
-                                            clearInitError();
-                                        }}
-                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--background-secondary) text-(--foreground) font-medium hover:bg-(--card-border) transition-colors cursor-pointer"
-                                    >
-                                        {t('recognition.backToUpload')}
-                                    </button>
-                                    <button
-                                        onClick={() => void continueWithUploadedImage(uploadedImage)}
-                                        className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) text-white font-medium hover:bg-(--primary-hover) transition-colors cursor-pointer shadow-lg shadow-(--primary)/20"
-                                    >
-                                        {t('recognition.retryLoad')}
-                                    </button>
-                                </div>
                             </div>
                         )}
                     </div>
