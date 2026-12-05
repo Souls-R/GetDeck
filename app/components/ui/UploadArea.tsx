@@ -22,6 +22,8 @@ interface UploadAreaProps {
     onHistoryClick?: () => void;
     onQuickStart?: () => void;
     onPreloadCropper?: () => void;
+    onTrySample?: () => void;
+    isLoadingSample?: boolean;
     historyCount?: number;
     initialChangelogUpdates?: ChangelogUpdateEntry[];
 }
@@ -44,6 +46,8 @@ export default function UploadArea({
     onHistoryClick,
     onQuickStart,
     onPreloadCropper,
+    onTrySample,
+    isLoadingSample = false,
     historyCount = 0,
     initialChangelogUpdates,
 }: UploadAreaProps) {
@@ -328,8 +332,30 @@ export default function UploadArea({
                         </div>
                     </div>
 
-                    {/* 历史记录 & 卡组码查询 */}
+                    {/* 示例试用、历史记录 & 卡组码查询 */}
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                        {onTrySample && (
+                            <button
+                                type="button"
+                                disabled={isLoadingSample}
+                                onPointerDown={() => onPreloadCropper?.()}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onTrySample();
+                                }}
+                                className="inline-flex h-[38px] items-center gap-2 px-4 rounded-lg bg-(--background-secondary) border border-(--card-border) text-sm text-(--foreground-muted) hover:text-(--foreground) hover:border-(--foreground-muted) disabled:opacity-60 transition-all cursor-pointer disabled:cursor-default"
+                            >
+                                {isLoadingSample ? (
+                                    <span className="w-3.5 h-3.5 rounded-full border-2 border-(--card-border) border-t-(--foreground) animate-spin" />
+                                ) : (
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                )}
+                                <span>{t('upload.trySample')}</span>
+                            </button>
+                        )}
+
                         {onHistoryClick && historyCount > 0 && (
                             <button
                                 onClick={(e) => {

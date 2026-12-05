@@ -38,6 +38,8 @@ const en: Translations = {
     deckCodeLookup: 'Deck Code Lookup',
     viewDeckCode: 'View',
     history: 'History',
+    trySample: 'Try Sample',
+    sampleLoaded: 'Sample deck loaded',
     stepsTitle: 'Export Your Deck in 3 Steps',
     stepsSubtitle: 'No registration, no installation, just open and use',
     step1Title: 'Screenshot',

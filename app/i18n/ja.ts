@@ -38,6 +38,8 @@ const ja: Translations = {
     deckCodeLookup: 'デッキコード照会',
     viewDeckCode: '表示',
     history: '履歴',
+    trySample: 'サンプルを試す',
+    sampleLoaded: 'サンプルデッキを読み込みました',
     stepsTitle: '3ステップでデッキをエクスポート',
     stepsSubtitle: '登録不要・インストール不要、ブラウザで即利用可能',
     step1Title: 'スクリーンショット',

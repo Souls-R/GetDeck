@@ -164,11 +164,14 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     // 数据来源类型
     const [sourceType, setSourceType] = useState<'image' | 'ydk'>('image');
 
-    // 历史记录相关状态
+    // 历史记录与示例体验状态
     const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
     const [showWelcome, setShowWelcome] = useState(false);
     const [historyCount, setHistoryCount] = useState(0);
     const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
+    const [isSampleSession, setIsSampleSession] = useState(false);
+    const [isLoadingSample, setIsLoadingSample] = useState(false);
+    const [sampleToastState, setSampleToastState] = useState<'hidden' | 'visible' | 'fading'>('hidden');
 
     // 用户进入裁剪或 YDK 模式后，在后台静默预加载识别结果页 UI 分包
     useEffect(() => {
@@ -280,10 +283,10 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         handleMouseLeave
     } = canvasInteraction;
 
-    const continueWithUploadedImage = useCallback(async (img: HTMLImageElement) => {
+    const continueWithUploadedImage = useCallback(async (img: HTMLImageElement, skipAutoCrop = false) => {
         try {
             await waitForInit();
-            if (shouldAutoCrop(img, isMobile)) {
+            if (!skipAutoCrop && shouldAutoCrop(img, isMobile)) {
                 setShowCropper(true);
             } else {
                 setOriginalImage(img);
@@ -308,6 +311,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         artworkCacheRef.current.clear();
         resetState();
         clearInitError();
+        setIsSampleSession(false);
+        setSampleToastState('hidden');
         setSourceType('image');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -333,9 +338,52 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         await continueWithUploadedImage(img);
     }, [resetState, clearInitError, isMobile, waitForInit, continueWithUploadedImage, t]);
 
+    const handleTrySample = useCallback(async () => {
+        if (isLoadingSample) return;
+        setIsLoadingSample(true);
+        try {
+            const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = '/sample-deck.jpg';
+            });
+
+            artworkCacheRef.current.clear();
+            resetState();
+            clearInitError();
+            setIsSampleSession(true);
+            setSampleToastState('hidden');
+            setShowCropper(false);
+            setSourceType('image');
+            setForcePendulumMode(false);
+            setSelectedCardArtwork(null);
+            setShowMobileDrawer(false);
+            setShowLowCountWarning(false);
+            setMobileDrawerViewMode('list');
+            setMobileDrawerEntryPoint('list');
+            setCurrentHistoryId(null);
+            setDeckCodeModal({ show: false });
+
+            if (window.location.hash) {
+                history.replaceState(null, '', window.location.pathname);
+            }
+
+            setUploadedImage(img);
+            await continueWithUploadedImage(img, true);
+        } catch (error) {
+            console.error('示例截图加载失败:', error);
+            setDeckCodeModal({ show: true, error: t('recognition.imageDecodeFailed') });
+        } finally {
+            setIsLoadingSample(false);
+        }
+    }, [isLoadingSample, resetState, clearInitError, continueWithUploadedImage, t]);
+
     // 处理 YDK 导入
     const handleYdkImport = useCallback(async (ydkText: string) => {
         resetState();
+        setIsSampleSession(false);
+        setSampleToastState('hidden');
         setSourceType('ydk');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -460,9 +508,54 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         getHistoryCount().then(setHistoryCount).catch(console.error);
     }, []);
 
-    // 识别完成后自动保存历史
+    // 示例卡组识别完成后展示极简提示，几秒后或任意交互后自动淡出
     useEffect(() => {
-        if (processingStage === 'done' && originalImage && recognizedCards.length > 0 && !currentHistoryId) {
+        if (isSampleSession && processingStage === 'done' && recognizedCards.length > 0) {
+            setSampleToastState('visible');
+        }
+    }, [isSampleSession, processingStage, recognizedCards.length]);
+
+    useEffect(() => {
+        if (sampleToastState !== 'visible') return;
+        let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+        let hideTimer: ReturnType<typeof setTimeout> | null = null;
+        let armed = false;
+
+        const dismiss = () => {
+            setSampleToastState((prev) => (prev === 'visible' ? 'fading' : prev));
+            hideTimer = setTimeout(() => {
+                setSampleToastState('hidden');
+            }, 300);
+        };
+
+        const armTimer = setTimeout(() => {
+            armed = true;
+        }, 200);
+        fadeTimer = setTimeout(dismiss, 2800);
+
+        const onInteract = () => {
+            if (!armed) return;
+            if (fadeTimer) clearTimeout(fadeTimer);
+            dismiss();
+        };
+
+        window.addEventListener('pointerdown', onInteract, { passive: true });
+        window.addEventListener('wheel', onInteract, { passive: true });
+        window.addEventListener('keydown', onInteract);
+
+        return () => {
+            clearTimeout(armTimer);
+            if (fadeTimer) clearTimeout(fadeTimer);
+            if (hideTimer) clearTimeout(hideTimer);
+            window.removeEventListener('pointerdown', onInteract);
+            window.removeEventListener('wheel', onInteract);
+            window.removeEventListener('keydown', onInteract);
+        };
+    }, [sampleToastState]);
+
+    // 识别完成后自动保存历史（示例卡组不写入用户本地历史记录）
+    useEffect(() => {
+        if (processingStage === 'done' && originalImage && recognizedCards.length > 0 && !currentHistoryId && !isSampleSession) {
             saveHistory(originalImage, recognizedCards)
                 .then((history) => {
                     setCurrentHistoryId(history.id);
@@ -470,11 +563,13 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 })
                 .catch(console.error);
         }
-    }, [processingStage, originalImage, recognizedCards, currentHistoryId]);
+    }, [processingStage, originalImage, recognizedCards, currentHistoryId, isSampleSession]);
 
     // 加载历史记录
     const handleLoadHistory = useCallback((image: HTMLImageElement | null, history: DeckHistory) => {
         resetState();
+        setIsSampleSession(false);
+        setSampleToastState('hidden');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
         setShowMobileDrawer(false);
@@ -1205,6 +1300,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                         onHistoryClick={() => setShowHistoryDrawer(true)}
                         onQuickStart={() => setShowWelcome(true)}
                         onPreloadCropper={preloadCropper}
+                        onTrySample={handleTrySample}
+                        isLoadingSample={isLoadingSample}
                         historyCount={historyCount}
                         initialChangelogUpdates={initialChangelogUpdates}
                     />
@@ -1240,7 +1337,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                                         {t('recognition.backToUpload')}
                                     </button>
                                     <button
-                                        onClick={() => void continueWithUploadedImage(uploadedImage)}
+                                        onClick={() => void continueWithUploadedImage(uploadedImage, isSampleSession)}
                                         className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) text-white font-medium hover:bg-(--primary-hover) transition-colors cursor-pointer shadow-lg shadow-(--primary)/20"
                                     >
                                         {t('recognition.retryLoad')}
@@ -1278,6 +1375,15 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
                 {/* 主画布区域 */}
                 <div className={`relative flex-1 flex flex-col overflow-hidden ${(originalImage || sourceType === 'ydk') ? 'animate-fade-in' : ''}`}>
+                    {sampleToastState !== 'hidden' && (
+                        <div
+                            className={`pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-(--card-bg)/90 backdrop-blur-md border border-(--card-border) shadow-sm text-xs text-(--foreground-muted) whitespace-nowrap transition-all duration-300 ${
+                                sampleToastState === 'fading' ? 'opacity-0 -translate-y-1' : 'opacity-100 translate-y-0 animate-fade-in'
+                            }`}
+                        >
+                            {t('upload.sampleLoaded')}
+                        </div>
+                    )}
                     {sourceType === 'ydk' ? (
                         <YdkCanvas
                             recognizedCards={recognizedCards}

@@ -36,6 +36,8 @@ const zh = {
     deckCodeLookup: '卡组码查询',
     viewDeckCode: '查看',
     history: '历史记录',
+    trySample: '试试示例截图',
+    sampleLoaded: '已载入示例卡组',
     stepsTitle: '三步完成卡组导出',
     stepsSubtitle: '无需注册、无需安装，打开网页即可使用',
     step1Title: '截图上传',
