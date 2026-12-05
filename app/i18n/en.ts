@@ -31,7 +31,6 @@ const en: Translations = {
     subtitle: 'Scan decks, generate codes, and share instantly',
     dropHint: 'Drag screenshots or YDK files here',
     dropRelease: 'Release to upload',
-    supportFormat: 'Supports image files and YDK format',
     selectFile: 'Select File',
     pasteYdk: 'Paste YDK',
     pasteHint: 'Or press {shortcut} to paste screenshots or YDK text',

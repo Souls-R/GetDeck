@@ -240,11 +240,8 @@ export default function UploadArea({ isInitializing, modelDownloadProgress, onFi
                                 </svg>
                             </div>
                             <div className="text-center">
-                                <p className="text-lg font-medium text-(--foreground) mb-1">
+                                <p className="text-lg font-medium text-(--foreground)">
                                     {isDragOver ? t('upload.dropRelease') : t('upload.dropHint')}
-                                </p>
-                                <p className="text-sm text-(--foreground-muted)">
-                                    {t('upload.supportFormat')}
                                 </p>
                             </div>
                             <div className="flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto px-4 sm:px-0">

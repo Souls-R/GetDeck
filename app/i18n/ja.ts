@@ -31,7 +31,6 @@ const ja: Translations = {
     subtitle: 'ゲームのデッキスクリーンショットをアップロードし、\n全カードを瞬時に認識、ワンクリックでデッキコードを生成・共有',
     dropHint: 'スクリーンショットまたはYDKファイルをここにドラッグ',
     dropRelease: 'ドロップしてアップロード',
-    supportFormat: '画像ファイルとYDK形式に対応',
     selectFile: 'ファイルを選択',
     pasteYdk: 'YDKを貼り付け',
     pasteHint: 'または {shortcut} でスクリーンショットやYDKテキストを貼り付け',
