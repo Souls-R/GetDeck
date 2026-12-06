@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, useState, useRef } from 'react';
 import { RecognizedCard } from '../../types';
+import type { AnomalySeverity } from '../../utils/deckDiagnostics';
 
 interface CardCanvasProps {
     originalImage: HTMLImageElement | null;
@@ -15,6 +16,7 @@ interface CardCanvasProps {
     onCardTap?: (index: number) => void;
     onZoomChange?: (isZoomed: boolean) => void;
     onBackgroundClick?: () => void;
+    cardSeverity?: ReadonlyMap<number, AnomalySeverity>;
 }
 
 export default function CardCanvas({
@@ -30,7 +32,8 @@ export default function CardCanvas({
     onMouseLeave,
     onCardTap,
     onZoomChange,
-    onBackgroundClick
+    onBackgroundClick,
+    cardSeverity
 }: CardCanvasProps) {
     // 缩放和平移状态 - 使用 ref 避免状态更新延迟
     const [, forceUpdate] = useState(0);
@@ -523,10 +526,19 @@ export default function CardCanvas({
                             let strokeWidth: number;
                             let fillColor: string;
 
+                            const anomaly = cardSeverity?.get(i);
                             if (isSelected) {
                                 strokeColor = '#8b5cf6';
                                 strokeWidth = isDragging ? 3 : 2;
                                 fillColor = 'rgba(139, 92, 246, 0.15)';
+                            } else if (anomaly === 'high') {
+                                strokeColor = 'rgba(239, 68, 68, 0.95)';
+                                strokeWidth = 2;
+                                fillColor = 'rgba(239, 68, 68, 0.14)';
+                            } else if (anomaly === 'medium') {
+                                strokeColor = 'rgba(245, 158, 11, 0.92)';
+                                strokeWidth = 1.8;
+                                fillColor = 'rgba(245, 158, 11, 0.12)';
                             } else if (isIdentified) {
                                 strokeColor = 'rgba(16, 185, 129, 0.8)';
                                 strokeWidth = 1.5;

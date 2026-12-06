@@ -18,6 +18,7 @@ import type { ChangelogUpdateEntry } from './ui/Changelog';
 import Header from './ui/Header';
 import UploadArea from './ui/UploadArea';
 import { useTranslation } from '@/app/i18n';
+import { evaluateDeckDiagnostics, DeckRiskItem } from '../utils/deckDiagnostics';
 
 import WelcomeModal from './ui/WelcomeModal';
 import {
@@ -43,6 +44,7 @@ const CropperModal = dynamic(() => import('./ui/CropperModal'), {
     ),
 });
 const ShareModal = dynamic(() => import('./ui/ShareModal'), { ssr: false });
+const DeckRiskModal = dynamic(() => import('./ui/DeckRiskModal'), { ssr: false });
 
 const loadImage = (file: File): Promise<HTMLImageElement> => {
     return new Promise((resolve, reject) => {
@@ -95,7 +97,7 @@ interface DeckRecognizerProps {
 }
 
 export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecognizerProps = {}) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const isMobile = useMobile();
     usePreventSwipeBack();
     const recognition = useRecognition();
@@ -168,6 +170,11 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [deckCodeCopied, setDeckCodeCopied] = useState(false);
     const [showShareModal, setShowShareModal] = useState(false);
     const [showLowCountWarning, setShowLowCountWarning] = useState(false);
+    const [riskModal, setRiskModal] = useState<{
+        open: boolean;
+        mode: 'code' | 'share';
+        risks: DeckRiskItem[];
+    }>({ open: false, mode: 'code', risks: [] });
 
     // 画布缩放状态
     const [isCanvasZoomed, setIsCanvasZoomed] = useState(false);
@@ -997,21 +1004,35 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         recognition.setRecognizedCards([...recognizedCards, newCard]);
     }, [recognizedCards, recognition]);
 
-    // 生成卡组码
-    const handleGenerateDeckCode = useCallback(async () => {
+    const deckDiagnostics = useMemo(() => {
+        if (processingStage !== 'done' || recognizedCards.length === 0) {
+            return undefined;
+        }
+        return evaluateDeckDiagnostics(recognizedCards, globalCardInfoCache, {
+            sourceType,
+            locale,
+        });
+    }, [processingStage, recognizedCards, cardInfoVersion, sourceType, locale]);
+
+    const ensureAllCardInfoLoaded = useCallback(async () => {
+        const missingEntries: { id: number; name: string }[] = [];
+        for (const c of recognizedCards) {
+            const m = c.matches[c.selectedMatchIndex];
+            if (m && !globalCardInfoCache[m.name]) {
+                missingEntries.push({ id: m.id, name: m.name });
+            }
+        }
+        if (missingEntries.length > 0) {
+            await fetchCardInfoBatch(missingEntries);
+        }
+    }, [recognizedCards]);
+
+    const executeDeckCodeRequest = useCallback(async (mode: 'code' | 'share') => {
         if (isGeneratingDeckCode) return;
         setIsGeneratingDeckCode(true);
 
         try {
-            // Batch fetch missing card info
-            const missingEntries: { id: number; name: string }[] = [];
-            for (const c of recognizedCards) {
-                const m = c.matches[c.selectedMatchIndex];
-                if (m && !globalCardInfoCache[m.name]) {
-                    missingEntries.push({ id: m.id, name: m.name });
-                }
-            }
-            if (missingEntries.length > 0) await fetchCardInfoBatch(missingEntries);
+            await ensureAllCardInfoLoaded();
 
             const deck: { monsters: string[]; spells: string[]; traps: string[]; extra: string[] } = {
                 monsters: [], spells: [], traps: [], extra: []
@@ -1034,86 +1055,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 }
             });
 
-            // 主卡组不足40张时记录警告
-            const mainDeckCount = deck.monsters.length + deck.spells.length + deck.traps.length;
-            const mainDeckWarning = mainDeckCount < 40;
-
-            // 调用API生成卡组码
-            const payload = { deck };
-            console.log('Deck data:', payload);
-            const response = await fetchApi(DECK_CODE_API_PATH, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
-            const data = await response.json();
-            console.log('Deck code response:', data);
-            if (data.error) {
-                setDeckCodeModal({ show: true, error: data.error });
-            } else if (data.deck_code) {
-                setDeckCodeModal({ show: true, code: data.deck_code, warning: mainDeckWarning ? t('deckCodeModal.mainDeckTooFew') : undefined });
-                // 更新历史记录中的卡组码
-                if (currentHistoryId) {
-                    updateHistory(currentHistoryId, { deckCode: data.deck_code }).catch(console.error);
-                }
-            } else {
-                setDeckCodeModal({ show: true, error: t('deckCodeModal.unknownError') });
-            }
-        } catch (error) {
-            console.error('Failed to generate deck code:', error);
-            setDeckCodeModal({ show: true, error: t('deckCodeModal.networkError') });
-        } finally {
-            setIsGeneratingDeckCode(false);
-        }
-    }, [recognizedCards, isGeneratingDeckCode, currentHistoryId]);
-
-    // 分享功能：如果已有卡组码直接分享，否则先生成再分享
-    const handleShare = useCallback(async () => {
-        if (deckCodeModal.code) {
-            // 已有卡组码，直接打开分享
-            setShowShareModal(true);
-            return;
-        }
-
-        if (isGeneratingDeckCode) return;
-
-        setIsGeneratingDeckCode(true);
-
-        try {
-            // Batch fetch missing card info
-            const missingEntries: { id: number; name: string }[] = [];
-            for (const c of recognizedCards) {
-                const m = c.matches[c.selectedMatchIndex];
-                if (m && !globalCardInfoCache[m.name]) {
-                    missingEntries.push({ id: m.id, name: m.name });
-                }
-            }
-            if (missingEntries.length > 0) await fetchCardInfoBatch(missingEntries);
-
-            const deck: { monsters: string[]; spells: string[]; traps: string[]; extra: string[] } = {
-                monsters: [], spells: [], traps: [], extra: []
-            };
-
-            recognizedCards.forEach(card => {
-                const match = card.matches[card.selectedMatchIndex];
-                if (!match) return;
-                const cid = String(match.id);
-                const cardInfo = globalCardInfoCache[match.name];
-
-                if (isExtraDeck(cardInfo)) {
-                    deck.extra.push(cid);
-                } else if (cardInfo?.card_type === 'Spell') {
-                    deck.spells.push(cid);
-                } else if (cardInfo?.card_type === 'Trap') {
-                    deck.traps.push(cid);
-                } else {
-                    deck.monsters.push(cid);
-                }
-            });
-
-            // 主卡组不足40张时记录警告
             const mainDeckCount = deck.monsters.length + deck.spells.length + deck.traps.length;
             const mainDeckWarning = mainDeckCount < 40;
 
@@ -1127,23 +1068,65 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             const data = await response.json();
 
             if (data.error) {
+                setRiskModal(prev => ({ ...prev, open: false }));
                 setDeckCodeModal({ show: true, error: data.error });
             } else if (data.deck_code) {
-                setDeckCodeModal({ show: false, code: data.deck_code, warning: mainDeckWarning ? t('deckCodeModal.mainDeckTooFew') : undefined });
-                setShowShareModal(true);
+                setRiskModal(prev => ({ ...prev, open: false }));
+                if (mode === 'share') {
+                    setDeckCodeModal({ show: false, code: data.deck_code, warning: mainDeckWarning ? t('deckCodeModal.mainDeckTooFew') : undefined });
+                    setShowShareModal(true);
+                } else {
+                    setDeckCodeModal({ show: true, code: data.deck_code, warning: mainDeckWarning ? t('deckCodeModal.mainDeckTooFew') : undefined });
+                }
                 if (currentHistoryId) {
                     updateHistory(currentHistoryId, { deckCode: data.deck_code }).catch(console.error);
                 }
             } else {
+                setRiskModal(prev => ({ ...prev, open: false }));
                 setDeckCodeModal({ show: true, error: t('deckCodeModal.unknownError') });
             }
         } catch (error) {
             console.error('Failed to generate deck code:', error);
+            setRiskModal(prev => ({ ...prev, open: false }));
             setDeckCodeModal({ show: true, error: t('deckCodeModal.networkError') });
         } finally {
             setIsGeneratingDeckCode(false);
         }
-    }, [recognizedCards, isGeneratingDeckCode, currentHistoryId, deckCodeModal.code]);
+    }, [recognizedCards, isGeneratingDeckCode, currentHistoryId, ensureAllCardInfoLoaded, t]);
+
+    // 生成卡组码（若命中启发式风险则先弹分条风险提示，用户可继续生成或返回核对）
+    const handleGenerateDeckCode = useCallback(async () => {
+        if (isGeneratingDeckCode) return;
+        await ensureAllCardInfoLoaded();
+        const fresh = evaluateDeckDiagnostics(recognizedCards, globalCardInfoCache, {
+            sourceType,
+            locale,
+        });
+        if (fresh.risks.length > 0) {
+            setRiskModal({ open: true, mode: 'code', risks: fresh.risks });
+            return;
+        }
+        await executeDeckCodeRequest('code');
+    }, [isGeneratingDeckCode, ensureAllCardInfoLoaded, recognizedCards, sourceType, locale, executeDeckCodeRequest]);
+
+    // 分享功能：如果已有卡组码直接分享，否则先检查风险再生成并分享
+    const handleShare = useCallback(async () => {
+        if (deckCodeModal.code) {
+            setShowShareModal(true);
+            return;
+        }
+        if (isGeneratingDeckCode) return;
+        await ensureAllCardInfoLoaded();
+        const fresh = evaluateDeckDiagnostics(recognizedCards, globalCardInfoCache, {
+            sourceType,
+            locale,
+        });
+        if (fresh.risks.length > 0) {
+            setRiskModal({ open: true, mode: 'share', risks: fresh.risks });
+            return;
+        }
+        await executeDeckCodeRequest('share');
+    }, [deckCodeModal.code, isGeneratingDeckCode, ensureAllCardInfoLoaded, recognizedCards, sourceType, locale, executeDeckCodeRequest]);
 
     // 导出 YDK 文件
     const handleExportYdk = useCallback(async () => {
@@ -1199,57 +1182,59 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         }
     }, [recognizedCards, isExportingYdk]);
 
-    const getCroppedImg = (imageSrc: string, pixelCrop: any): Promise<HTMLImageElement> => {
+    const getCroppedImg = (sourceImg: HTMLImageElement, pixelCrop: any): Promise<HTMLImageElement> => {
         return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.src = imageSrc;
-            image.onload = () => {
-                const canvas = document.createElement('canvas');
-                const ctx = canvas.getContext('2d');
-                canvas.width = pixelCrop.width;
-                canvas.height = pixelCrop.height;
-                ctx?.drawImage(
-                    image,
-                    pixelCrop.x,
-                    pixelCrop.y,
-                    pixelCrop.width,
-                    pixelCrop.height,
-                    0,
-                    0,
-                    pixelCrop.width,
-                    pixelCrop.height
-                );
-                canvas.toBlob(blob => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const cropW = Math.max(1, Math.round(pixelCrop.width));
+            const cropH = Math.max(1, Math.round(pixelCrop.height));
+            canvas.width = cropW;
+            canvas.height = cropH;
+            ctx?.drawImage(
+                sourceImg,
+                pixelCrop.x,
+                pixelCrop.y,
+                pixelCrop.width,
+                pixelCrop.height,
+                0,
+                0,
+                cropW,
+                cropH
+            );
+            // 使用高画质 JPEG 编码替代默认无损 PNG zlib 压缩，避免大图裁剪时主线程卡顿 300-600ms
+            canvas.toBlob(
+                blob => {
                     if (!blob) {
                         reject(new Error('Failed to create blob'));
                         return;
                     }
                     const croppedImage = new Image();
-                    croppedImage.src = URL.createObjectURL(blob);
                     croppedImage.onload = () => resolve(croppedImage);
-                });
-            };
-            image.onerror = reject;
+                    croppedImage.onerror = reject;
+                    croppedImage.src = URL.createObjectURL(blob);
+                },
+                'image/jpeg',
+                0.95
+            );
         });
     };
 
     const applyCrop = async (croppedAreaPixels: any) => {
         if (!uploadedImage) return;
+        // 立即关闭裁剪弹窗切入识别过渡态，避免按钮点击后界面静止卡顿
+        setShowCropper(false);
+        resetState();
+        setForcePendulumMode(false);
+        setSelectedCardArtwork(null);
         try {
-            const croppedImage = await getCroppedImg(uploadedImage.src, croppedAreaPixels);
-            setShowCropper(false);
-            resetState();
-            setForcePendulumMode(false);
-            setSelectedCardArtwork(null);
-            try {
-                await waitForInit();
-                setOriginalImage(croppedImage);
-                processImageRef.current(croppedImage);
-            } catch (error) {
-                console.error('模型初始化失败:', error);
-            }
+            const [croppedImage] = await Promise.all([
+                getCroppedImg(uploadedImage, croppedAreaPixels),
+                waitForInit(),
+            ]);
+            setOriginalImage(croppedImage);
+            processImageRef.current(croppedImage);
         } catch (error: any) {
-            console.error('裁剪失败:', error);
+            console.error('裁剪或模型初始化失败:', error);
         }
     };
 
@@ -1430,6 +1415,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             } : undefined}
                             onZoomChange={setIsCanvasZoomed}
                             onBackgroundClick={!isMobile ? () => setSelectedCardIndex(-1) : undefined}
+                            cardSeverity={deckDiagnostics?.cardSeverity}
                         />
                     ) : null}
                 </div>
@@ -1484,7 +1470,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             sourceType={sourceType}
                             onReplaceCard={handleReplaceCard}
                             onDeleteCard={handleDeleteCard}
-                            onDuplicateCard={handleDuplicateCard}                            onAddCard={handleAddCard}
+                            onDuplicateCard={handleDuplicateCard}
+                            onAddCard={handleAddCard}
+                            diagnostics={deckDiagnostics}
                         />
                     </div>
                 )}
@@ -1522,6 +1510,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                         onDeleteCard={handleDeleteCard}
                         onDuplicateCard={handleDuplicateCard}
                         onAddCard={handleAddCard}
+                        diagnostics={deckDiagnostics}
                     />
                 )}
             </div>
@@ -1549,6 +1538,26 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                     handleFile(file);
                 }}
             />
+
+            {/* 生成前启发式风险分条提示弹窗 */}
+            {riskModal.open && (
+                <DeckRiskModal
+                    isOpen={riskModal.open}
+                    risks={riskModal.risks}
+                    isSubmitting={isGeneratingDeckCode}
+                    onClose={() => setRiskModal(prev => ({ ...prev, open: false }))}
+                    onConfirm={() => {
+                        void executeDeckCodeRequest(riskModal.mode);
+                    }}
+                    onLocateCard={(idx) => {
+                        if (isMobile) {
+                            handleCardSelectFromCanvas(idx);
+                        } else {
+                            void selectCard(idx);
+                        }
+                    }}
+                />
+            )}
 
             {/* 卡组码弹窗 */}
             {deckCodeModal.show && (

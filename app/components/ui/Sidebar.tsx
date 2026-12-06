@@ -7,6 +7,11 @@ import { getCardBadges, getDeckCounts, globalCardInfoCache } from '../../utils/c
 import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName';
 import { getCardImageUrl } from '../../config';
 import CardSearchPanel, { SearchResult } from './CardSearchPanel';
+import {
+    DeckDiagnosticsResult,
+    AnomalySeverity,
+    formatCardAnomalyMessage,
+} from '../../utils/deckDiagnostics';
 
 interface SidebarProps {
     processingStage: ProcessingStage;
@@ -33,6 +38,7 @@ interface SidebarProps {
     onDeleteCard?: (cardIndex: number) => void;
     onDuplicateCard?: (cardIndex: number) => void;
     onAddCard?: (searchResult: SearchResult) => void;
+    diagnostics?: DeckDiagnosticsResult;
 }
 
 // 格式化卡片描述文字，在①②③等效果编号前添加换行
@@ -66,7 +72,8 @@ export default function Sidebar({
     onReplaceCard,
     onDeleteCard,
     onDuplicateCard,
-    onAddCard
+    onAddCard,
+    diagnostics
 }: SidebarProps) {
     const { t, locale } = useTranslation();
     const [isSourcePanelExpanded, setIsSourcePanelExpanded] = useState(false);
@@ -235,6 +242,27 @@ export default function Sidebar({
                                 ))}
                             </div>
                         )}
+                        {(() => {
+                            const cardIssues = diagnostics?.cardAnomalies.get(selectedCardIndex);
+                            if (!cardIssues || cardIssues.length === 0) return null;
+                            const isHigh = cardIssues.some((x) => x.severity === 'high');
+                            return (
+                                <div
+                                    className={`mt-3 rounded-lg border px-3 py-2 text-xs space-y-1 ${
+                                        isHigh
+                                            ? 'border-red-500/30 bg-red-500/8 text-red-500'
+                                            : 'border-amber-500/30 bg-amber-500/8 text-amber-600 dark:text-amber-400'
+                                    }`}
+                                >
+                                    {cardIssues.map((issue, idx) => (
+                                        <div key={idx} className="flex items-start gap-1.5 leading-snug">
+                                            <span className="shrink-0">⚠</span>
+                                            <span>{formatCardAnomalyMessage(issue, t)}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        })()}
                     </div>
 
                     <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
@@ -525,11 +553,32 @@ export default function Sidebar({
                         {/* 卡片列表 */}
                         <div ref={cardListScrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar p-2">
                             <div className="space-y-1">
-                                {cardGroups.map((group, groupIndex) => (
+                                {cardGroups.map((group, groupIndex) => {
+                                    let groupSev: AnomalySeverity | undefined;
+                                    let targetIdx = group.indices[0];
+                                    for (const idx of group.indices) {
+                                        const sev = diagnostics?.cardSeverity.get(idx);
+                                        if (sev === 'high') {
+                                            groupSev = 'high';
+                                            targetIdx = idx;
+                                            break;
+                                        }
+                                        if (sev === 'medium' && !groupSev) {
+                                            groupSev = 'medium';
+                                            targetIdx = idx;
+                                        }
+                                    }
+                                    return (
                                     <button
                                         key={groupIndex}
-                                        onClick={() => onSelectCard(group.indices[0])}
-                                        className={`w-full text-left px-3 py-2 rounded-lg bg-[var(--background-secondary)] hover:bg-[var(--card-border)] border border-transparent hover:border-[var(--primary)]/30 transition-all duration-150 group ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
+                                        onClick={() => onSelectCard(targetIdx)}
+                                        className={`w-full text-left px-3 py-2 rounded-lg bg-[var(--background-secondary)] hover:bg-[var(--card-border)] border transition-all duration-150 group ${
+                                            groupSev === 'high'
+                                                ? 'border-red-500/35 bg-red-500/5'
+                                                : groupSev === 'medium'
+                                                  ? 'border-amber-500/35 bg-amber-500/5'
+                                                  : 'border-transparent hover:border-[var(--primary)]/30'
+                                        } ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
                                     >
                                         <div className="flex items-center gap-2">
                                             {/* 数量 */}
@@ -543,6 +592,17 @@ export default function Sidebar({
                                             <span className="flex-1 text-sm text-[var(--foreground)] group-hover:text-[var(--primary)] truncate transition-colors">
                                                 {group.name}
                                             </span>
+                                            {groupSev && (
+                                                <span
+                                                    className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                                        groupSev === 'high'
+                                                            ? 'bg-red-500/15 text-red-500'
+                                                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                                    }`}
+                                                >
+                                                    !
+                                                </span>
+                                            )}
                                             {/* 类型标记 */}
                                             {group.cardType === 'pendulum' && (
                                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">P</span>
@@ -552,7 +612,8 @@ export default function Sidebar({
                                             </svg>
                                         </div>
                                     </button>
-                                ))}
+                                    );
+                                })}
                             </div>
                             {/* Add Card button */}
                             <button

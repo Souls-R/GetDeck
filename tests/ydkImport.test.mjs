@@ -34,6 +34,7 @@ const cardApiSrc = (await readFile(new URL('../app/utils/cardApi.ts', import.met
 const cardApiJs = ts.transpileModule(cardApiSrc, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const cardApiDataUrl = `data:text/javascript;base64,${Buffer.from(cardApiJs).toString('base64')}`;
 const {
     normalizeYdkPassword,
     fetchCardInfoByPasswords,
@@ -43,9 +44,7 @@ const {
     globalCardInfoCache,
     getDeckCounts,
     resetCardInfoMemoryCacheForTests,
-} = await import(
-    `data:text/javascript;base64,${Buffer.from(cardApiJs).toString('base64')}`
-);
+} = await import(cardApiDataUrl);
 
 let fetchCalls = [];
 
@@ -310,4 +309,131 @@ test('getDeckCounts waits until card metadata is ready and accurately counts Mai
     // Full metadata ready -> accurate Main + Extra breakdown
     globalCardInfoCache['I：P百变莱娜'] = { password: 65741786, card_type: 'Monster', monster_type_line: 'Cyberse / Link / Effect' };
     assert.deepEqual(getDeckCounts(mockCards), { main: 2, extra: 1 });
+});
+
+test('evaluateDeckDiagnostics flags box/zone outliers, unpacked MD banlist violations, >3 copies, and deck size limits with zero false positives on clean decks', async () => {
+    const mdRegJson = await readFile(new URL('../public/md_regulation.json', import.meta.url), 'utf8');
+    const mdRegDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${mdRegJson};`).toString('base64')}`;
+
+    const cardNameSrc = (await readFile(new URL('../app/i18n/cardName.ts', import.meta.url), 'utf8'))
+        .replace("'../utils/cardApi'", `'${cardApiDataUrl}'`);
+    const cardNameJs = ts.transpileModule(cardNameSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const cardNameDataUrl = `data:text/javascript;base64,${Buffer.from(cardNameJs).toString('base64')}`;
+
+    const diagSrc = (await readFile(new URL('../app/utils/deckDiagnostics.ts', import.meta.url), 'utf8'))
+        .replace("'../../public/md_regulation.json'", `'${mdRegDataUrl}'`)
+        .replace("'../i18n/cardName'", `'${cardNameDataUrl}'`);
+    const diagJs = ts.transpileModule(diagSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const diagDataUrl = `data:text/javascript;base64,${Buffer.from(diagJs).toString('base64')}`;
+    const { evaluateDeckDiagnostics } = await import(diagDataUrl);
+
+    const makeBox = (row, col, w = 80, h = 116) => ({
+        x1: 100 + col * 85,
+        y1: 50 + row * 125,
+        x2: 100 + col * 85 + w,
+        y2: 50 + row * 125 + h,
+        conf: 0.96,
+    });
+
+    const infoMap = {};
+    // 1. Clean 40 Main + 15 Extra deck (including normal monster Dark Magician 4041 x3!) -> 0 risks!
+    const cleanCards = [];
+    for (let i = 0; i < 40; i++) {
+        const isDm = i < 3;
+        const cid = isDm ? 4041 : 20000 + Math.floor(i / 2);
+        const name = isDm ? '黑魔导' : `主卡测试_${Math.floor(i / 2)}`;
+        infoMap[name] = {
+            password: 30000000 + cid,
+            card_type: isDm ? 'Monster' : 'Spell',
+            monster_type_line: isDm ? 'Spellcaster / Normal' : undefined,
+            name: { zh: name },
+            text: {},
+        };
+        cleanCards.push({
+            box: makeBox(Math.floor(i / 10), i % 10),
+            index: cleanCards.length,
+            matches: [
+                { id: cid, name, distance: 22, cardType: 'standard', dbHash: '' },
+                { id: 99999, name: '其他卡', distance: 88, cardType: 'standard', dbHash: '' },
+            ],
+            selectedMatchIndex: 0,
+            hashStandard: '',
+            hashPendulum: '',
+        });
+    }
+    for (let j = 0; j < 15; j++) {
+        const cid = 21000 + j;
+        const name = `额外测试_${j}`;
+        infoMap[name] = {
+            password: 50000000 + cid,
+            card_type: 'Monster',
+            monster_type_line: 'Cyberse / Link / Effect',
+            name: { zh: name },
+            text: {},
+        };
+        cleanCards.push({
+            box: makeBox(4 + Math.floor(j / 10), j % 10),
+            index: cleanCards.length,
+            matches: [
+                { id: cid, name, distance: 18, cardType: 'standard', dbHash: '' },
+                { id: 99998, name: '其他额外', distance: 92, cardType: 'standard', dbHash: '' },
+            ],
+            selectedMatchIndex: 0,
+            hashStandard: '',
+            hashPendulum: '',
+        });
+    }
+
+    const cleanRes = evaluateDeckDiagnostics(cleanCards, infoMap, { sourceType: 'image', locale: 'zh' });
+    assert.equal(cleanRes.risks.length, 0);
+    assert.equal(cleanRes.cardSeverity.size, 0);
+
+    // 2. Inject real-world failure modes:
+    // - Large preview box outlier (3x area) recognized as Extra monster -> pushes Extra to 16!
+    // - Forbidden card Last Will (4885) with high pHash distance 94
+    // - Maxx "C" (9455, Limited=1 in unpacked md_regulation.json) x2
+    // - 4th copy of Dark Magician via overframe CID 23487 (same password -> merged > 3 copies!)
+    const noisyCards = structuredClone(cleanCards);
+    infoMap['遗言状'] = { password: 85602018, card_type: 'Spell', name: { zh: '遗言状' }, text: {} };
+    infoMap['增殖的Z'] = { password: 23434538, card_type: 'Monster', monster_type_line: 'Insect / Effect', name: { zh: '增殖的Z' }, text: {} };
+    infoMap['重编梁龙'] = { password: 32995276, card_type: 'Monster', monster_type_line: 'Dinosaur / Link / Effect', name: { zh: '重编梁龙' }, text: {} };
+
+    // Replace slot 10 with Forbidden Last Will (4885) at high pHash distance 94
+    noisyCards[10].matches = [
+        { id: 4885, name: '遗言状', distance: 94, cardType: 'standard', dbHash: '' },
+        { id: 5328, name: '增援', distance: 96, cardType: 'standard', dbHash: '' },
+    ];
+    // Replace slot 11 with Extra monster inside Main Deck row 1 (zone mismatch!)
+    noisyCards[11].matches = [
+        { id: 13764, name: '重编梁龙', distance: 30, cardType: 'standard', dbHash: '' },
+    ];
+    // Replace slots 12 & 13 with Maxx "C" (9455) x2 (exceeds MD limit=1)
+    noisyCards[12].matches = [{ id: 9455, name: '增殖的Z', distance: 20, cardType: 'standard', dbHash: '' }];
+    noisyCards[13].matches = [{ id: 9455, name: '增殖的Z', distance: 20, cardType: 'standard', dbHash: '' }];
+    // Add 4th Dark Magician via overframe CID 23487 + huge left-side preview box!
+    noisyCards.push({
+        box: { x1: 5, y1: 40, x2: 225, y2: 360, conf: 0.91 },
+        index: noisyCards.length,
+        matches: [{ id: 23487, name: '黑魔导', distance: 25, cardType: 'standard', dbHash: '' }],
+        selectedMatchIndex: 0,
+        hashStandard: '',
+        hashPendulum: '',
+    });
+
+    const noisyRes = evaluateDeckDiagnostics(noisyCards, infoMap, { sourceType: 'image', locale: 'zh' });
+    const categories = noisyRes.risks.map((r) => r.category);
+    assert.ok(categories.includes('extra_over_15'));
+    assert.ok(categories.includes('spatial_or_box_outlier'));
+    assert.ok(categories.includes('over_three_copies'));
+    assert.ok(categories.includes('md_forbidden'));
+    assert.ok(categories.includes('md_limit_exceeded'));
+    assert.ok(categories.includes('low_confidence'));
+    assert.equal(noisyRes.cardSeverity.get(10), 'high');
+    assert.equal(noisyRes.cardSeverity.get(11), 'high');
+    assert.equal(noisyRes.cardSeverity.get(12), 'medium');
+    assert.equal(noisyRes.cardSeverity.get(noisyCards.length - 1), 'high');
 });

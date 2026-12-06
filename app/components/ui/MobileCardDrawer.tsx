@@ -9,6 +9,11 @@ import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName'
 import { getCardImageUrl } from '../../config';
 import CardSearchPanel, { SearchResult } from './CardSearchPanel';
 import BottomDrawer from './BottomDrawer';
+import {
+    DeckDiagnosticsResult,
+    AnomalySeverity,
+    formatCardAnomalyMessage,
+} from '../../utils/deckDiagnostics';
 
 // 视图模式：列表或详情
 type ViewMode = 'list' | 'detail';
@@ -45,6 +50,7 @@ interface MobileCardDrawerProps {
     onDeleteCard?: (cardIndex: number) => void;
     onDuplicateCard?: (cardIndex: number) => void;
     onAddCard?: (searchResult: SearchResult) => void;
+    diagnostics?: DeckDiagnosticsResult;
 }
 
 function findScrollableAncestor(target: EventTarget | null, stopAt: HTMLElement | null): HTMLElement | null {
@@ -120,7 +126,8 @@ export default function MobileCardDrawer({
     onReplaceCard,
     onDeleteCard,
     onDuplicateCard,
-    onAddCard
+    onAddCard,
+    diagnostics
 }: MobileCardDrawerProps) {
     const { t, locale } = useTranslation();
     const [isAnimating, setIsAnimating] = useState(false);
@@ -467,9 +474,26 @@ export default function MobileCardDrawer({
     const renderCardContent = useCallback((card: RecognizedCard, index: number, isActive: boolean) => {
         const match = card.matches[card.selectedMatchIndex];
         const info = match ? getCardInfo(match.name) : null;
+        const cardIssues = diagnostics?.cardAnomalies.get(index);
 
         return (
             <div className="p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+                {cardIssues && cardIssues.length > 0 && (
+                    <div
+                        className={`rounded-xl border px-3 py-2 text-xs space-y-1 ${
+                            cardIssues.some((x) => x.severity === 'high')
+                                ? 'border-red-500/30 bg-red-500/8 text-red-500'
+                                : 'border-amber-500/30 bg-amber-500/8 text-amber-600 dark:text-amber-400'
+                        }`}
+                    >
+                        {cardIssues.map((issue, idx) => (
+                            <div key={idx} className="flex items-start gap-1.5 leading-snug">
+                                <span className="shrink-0">⚠</span>
+                                <span>{formatCardAnomalyMessage(issue, t)}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 {info && (
                     <div className="space-y-4">
                         <div className="w-full rounded-xl overflow-visible">
@@ -522,7 +546,7 @@ export default function MobileCardDrawer({
                 )}
             </div>
         );
-    }, [getCardInfo, isDetailLoading, onSelectAltMatch, locale]);
+    }, [getCardInfo, isDetailLoading, onSelectAltMatch, locale, diagnostics, t]);
 
     if (!shouldRender) return null;
 
@@ -758,11 +782,32 @@ export default function MobileCardDrawer({
 
                         {/* 卡片列表 */}
                         <div ref={cardListScrollRef} onScroll={handleScroll} className="p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-1 overflow-y-auto overscroll-contain flex-1">
-                            {cardGroups.map((group, groupIndex) => (
+                            {cardGroups.map((group, groupIndex) => {
+                                let groupSev: AnomalySeverity | undefined;
+                                let targetIdx = group.indices[0];
+                                for (const idx of group.indices) {
+                                    const sev = diagnostics?.cardSeverity.get(idx);
+                                    if (sev === 'high') {
+                                        groupSev = 'high';
+                                        targetIdx = idx;
+                                        break;
+                                    }
+                                    if (sev === 'medium' && !groupSev) {
+                                        groupSev = 'medium';
+                                        targetIdx = idx;
+                                    }
+                                }
+                                return (
                                 <button
                                     key={groupIndex}
-                                    onClick={() => handleCardClickFromList(group.indices[0])}
-                                    className={`w-full text-left px-3 py-2.5 rounded-lg bg-(--background-secondary) hover:bg-(--card-border) active:bg-(--card-border) border border-transparent hover:border-(--primary)/30 transition-all duration-150 group ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
+                                    onClick={() => handleCardClickFromList(targetIdx)}
+                                    className={`w-full text-left px-3 py-2.5 rounded-lg bg-(--background-secondary) hover:bg-(--card-border) active:bg-(--card-border) border transition-all duration-150 group ${
+                                        groupSev === 'high'
+                                            ? 'border-red-500/35 bg-red-500/5'
+                                            : groupSev === 'medium'
+                                              ? 'border-amber-500/35 bg-amber-500/5'
+                                              : 'border-transparent hover:border-(--primary)/30'
+                                    } ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
                                 >
                                     <div className="flex items-center gap-2">
                                         {/* 数量 */}
@@ -777,6 +822,17 @@ export default function MobileCardDrawer({
                                         <span className="flex-1 text-sm text-foreground truncate">
                                             {group.name}
                                         </span>
+                                        {groupSev && (
+                                            <span
+                                                className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                                    groupSev === 'high'
+                                                        ? 'bg-red-500/15 text-red-500'
+                                                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                                }`}
+                                            >
+                                                !
+                                            </span>
+                                        )}
                                         {/* 类型标记 */}
                                         {group.cardType === 'pendulum' && (
                                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-(--success)/15 text-(--success) font-medium">P</span>
@@ -786,7 +842,8 @@ export default function MobileCardDrawer({
                                         </svg>
                                     </div>
                                 </button>
-                            ))}
+                                );
+                            })}
                             {/* Add Card button */}
                             <button
                                 onClick={() => setSearchMode('add')}

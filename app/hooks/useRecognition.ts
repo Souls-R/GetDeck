@@ -355,20 +355,9 @@ export function useRecognition(): UseRecognitionReturn {
 
                 // console.log(`[Card ${i}] Processed with ${sampleCount} samples, best distance: ${bestMatchResult.distance}. Time: ${(performance.now() - startTime).toFixed(1)}ms`);
 
-                // 使用中心点的放大图作为预览
-                const artworkUrl = imageProcessor.getProcessDataURL(ctx, box, STANDARD_CARD);
-
                 const matches = bestMatchResult.matches;
                 const hashStandard = bestMatchResult.hashStandard;
                 const hashPendulum = bestMatchResult.hashPendulum;
-
-
-
-                setProcessingVisual({
-                    index: i + 1,
-                    artworkUrl,
-                    currentMatchName: matches[0]?.name || '...'
-                });
 
                 finalResults[i] = {
                     ...finalResults[i],
@@ -376,32 +365,42 @@ export function useRecognition(): UseRecognitionReturn {
                     hashStandard,
                     hashPendulum
                 };
-
-                setProgress(Math.round(((i + 1) / sortedBoxes.length) * 100));
-
-                if ((i + 1) % BATCH_SIZE === 0 || i === sortedBoxes.length - 1) {
-                    setRecognizedCards([...finalResults]);
-                    await new Promise(resolve => setTimeout(resolve, 0));
-                }
             }
 
+            setRecognizedCards(finalResults);
+            setProgress(100);
             setProcessingStage('done');
             setStatusText(t('recognition.recognitionDone'));
-            setProcessingVisual(null);
 
-            // 预加载卡片信息 — batch fetch (all matches including alternates)
-            const uniqueEntries = new Map<string, { id: number; name: string }>();
+            // 优先批量拉取首选匹配卡片信息，使主/额外统计与启发式标框即刻就绪；备选匹配放到后台静默预热
+            const primaryEntries = new Map<string, { id: number; name: string }>();
+            const altEntries = new Map<string, { id: number; name: string }>();
             for (const c of finalResults) {
-                for (const m of c.matches) {
-                    if (m && !uniqueEntries.has(m.name)) {
-                        uniqueEntries.set(m.name, { id: m.id, name: m.name });
+                const primary = c.matches[c.selectedMatchIndex];
+                if (primary && !primaryEntries.has(primary.name)) {
+                    primaryEntries.set(primary.name, { id: primary.id, name: primary.name });
+                }
+                for (let idx = 0; idx < c.matches.length; idx++) {
+                    if (idx === c.selectedMatchIndex) continue;
+                    const m = c.matches[idx];
+                    if (m && !primaryEntries.has(m.name) && !altEntries.has(m.name)) {
+                        altEntries.set(m.name, { id: m.id, name: m.name });
                     }
                 }
             }
             const { fetchCardInfoBatch } = await import('../utils/cardApi');
-            await fetchCardInfoBatch(Array.from(uniqueEntries.values()));
+            await fetchCardInfoBatch(Array.from(primaryEntries.values()));
 
-            // 预加载首选匹配的卡图（不含备选）
+            // Bump version so consumers immediately re-render with localized names & diagnostics
+            setCardInfoVersion(v => v + 1);
+
+            if (altEntries.size > 0) {
+                void fetchCardInfoBatch(Array.from(altEntries.values()))
+                    .then(() => setCardInfoVersion(v => v + 1))
+                    .catch(() => {});
+            }
+
+            // 后台空闲预热首选匹配的卡图（不阻塞主流程）
             const seenIds = new Set<number>();
             for (const c of finalResults) {
                 const m = c.matches[c.selectedMatchIndex];
@@ -410,12 +409,10 @@ export function useRecognition(): UseRecognitionReturn {
                 if (info?.password && !seenIds.has(info.password)) {
                     seenIds.add(info.password);
                     const img = new Image();
+                    img.decoding = 'async';
                     img.src = getCardImageUrl(info.password, localeRef.current);
                 }
             }
-
-            // Bump version so consumers re-render with localized names
-            setCardInfoVersion(v => v + 1);
         } catch (error: any) {
             console.error(error);
             setStatusText(t('recognition.processingError', { message: error.message }));
