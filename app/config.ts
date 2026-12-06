@@ -22,6 +22,10 @@ export const config = {
 // 便捷导出
 export const { siteUrl, apiUrl, eoApiUrl, cdnUrl } = config;
 
+// 卡组码生成与详情读取接口路径（已切至 Neuron v2 双请求极速链路）
+export const DECK_CODE_API_PATH = '/v2/deck-code';
+export const getDeckDetailApiPath = (code: string) => `/v2/deck/${encodeURIComponent(code)}`;
+
 export function isChinaNetworkClient(): boolean {
   if (typeof window === 'undefined') return false;
   try {

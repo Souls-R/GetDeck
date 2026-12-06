@@ -11,7 +11,7 @@ import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
 import { extractArtwork, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, DeckHistory } from '../utils/historyDb';
-import { fetchApi } from '../config';
+import { fetchApi, DECK_CODE_API_PATH } from '../config';
 import { RecognizedCard } from '../types';
 import type { SearchResult } from './ui/CardSearchPanel';
 import type { ChangelogUpdateEntry } from './ui/Changelog';
@@ -1029,7 +1029,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             // 调用API生成卡组码
             const payload = { deck };
             console.log('Deck data:', payload);
-            const response = await fetchApi('/deck-code', {
+            const response = await fetchApi(DECK_CODE_API_PATH, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -1105,7 +1105,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             const mainDeckCount = deck.monsters.length + deck.spells.length + deck.traps.length;
             const mainDeckWarning = mainDeckCount < 40;
 
-            const response = await fetchApi('/deck-code', {
+            const response = await fetchApi(DECK_CODE_API_PATH, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

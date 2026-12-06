@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import BottomDrawer from '../components/ui/BottomDrawer';
 import HoloCard from '../components/ui/HoloCard';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
-import { fetchApi, getCardImageUrl, resolveFallbackCardImageUrl } from '../config';
+import { fetchApi, getCardImageUrl, getDeckDetailApiPath, resolveFallbackCardImageUrl } from '../config';
 import { useTranslation } from '@/app/i18n';
 import { CardInfo } from '../types';
 import { cidCardInfoCache, fetchCardInfoByCids, getCardBadges } from '../utils/cardApi';
@@ -314,7 +314,7 @@ function DeckContent() {
         setLoading(true);
         setError(null);
 
-        fetchApi(`/deck/${encodeURIComponent(normalizedCode)}`)
+        fetchApi(getDeckDetailApiPath(normalizedCode))
             .then(res => {
                 if (!res.ok) throw new Error(t('deck.deckNotFound'));
                 return res.json();
