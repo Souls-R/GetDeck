@@ -12,7 +12,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@types/qrcode": "^1.5.6",
     "core-wasm": "file:core-wasm/pkg",
     "next": "16.4.5",
     "onnxruntime-web": "1.23.2",
@@ -24,6 +23,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

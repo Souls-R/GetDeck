@@ -19,7 +19,8 @@ const { setCardInfoPersistenceAdapterForTests } = await import(cacheDbDataUrl);
 const manifestJson = await readFile(new URL('../app/data/cardDataManifest.json', import.meta.url), 'utf8');
 const manifestDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${manifestJson};`).toString('base64')}`;
 
-const configSrc = await readFile(new URL('../app/config.ts', import.meta.url), 'utf8');
+const configSrc = (await readFile(new URL('../app/config.ts', import.meta.url), 'utf8'))
+    .replace("'./utils/browserSafe'", `'${browserSafeDataUrl}'`);
 const configJs = ts.transpileModule(configSrc, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;

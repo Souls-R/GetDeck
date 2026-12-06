@@ -1,7 +1,7 @@
 import type * as ortTypes from 'onnxruntime-web/wasm';
 import type { Database, get_phash_raw } from 'core-wasm';
 import manifest from '../../public/model-manifest.json';
-import { fetchBytesWithStallTimeout, isPageHidden, isTransientStreamError, waitUntilPageVisible } from './browserSafe';
+import { fetchBytesWithStallTimeout, isLikelyChinaClient, isPageHidden, isTransientStreamError, waitUntilPageVisible } from './browserSafe';
 import { loadCardDataRawText } from './cardDataLoader';
 import { loadModel, ModelProgress } from './modelLoader';
 
@@ -60,8 +60,7 @@ async function loadOrtWasmBinary(
         }
         if (cached && cache) await bestEffort(() => cache.delete(cacheKey));
 
-        const china = (navigator.language || '').toLowerCase().startsWith('zh')
-            || new Date().getTimezoneOffset() === -480;
+        const china = isLikelyChinaClient();
 
         const npmmirror = {
             url: `https://registry.npmmirror.com/onnxruntime-web/${ORT_VERSION}/files/dist/${ORT_WASM_FILENAME}`,

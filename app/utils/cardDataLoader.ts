@@ -2,6 +2,7 @@ import bundledCardDataManifest from '../data/cardDataManifest.json';
 import {
     fetchBytesWithStallTimeout,
     fetchTextWithStallTimeout,
+    isLikelyChinaClient,
     isPageHidden,
     isTransientStreamError,
     waitUntilPageVisible,
@@ -48,16 +49,6 @@ async function bestEffort<T>(operation: () => Promise<T>): Promise<T | undefined
         return await operation();
     } catch {
         return undefined;
-    }
-}
-
-function detectChinaClient(): boolean {
-    try {
-        const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
-        if (lang.startsWith('zh')) return true;
-        return new Date().getTimezoneOffset() === -480;
-    } catch {
-        return false;
     }
 }
 
@@ -227,7 +218,7 @@ async function fetchFullCardDataWithRetry(targetHash: string): Promise<string> {
  */
 export async function loadCardDataRawText(options: LoadCardDataOptions = {}): Promise<string> {
     const manifest: CardDataManifest = options.manifest ?? (bundledCardDataManifest as CardDataManifest);
-    const chinaClient = options.chinaClient ?? detectChinaClient();
+    const chinaClient = options.chinaClient ?? isLikelyChinaClient();
 
     if (rawTextCache && rawTextCacheSha === manifest.targetSha256) {
         return rawTextCache;

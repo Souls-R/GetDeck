@@ -144,48 +144,39 @@ export function sortBoxesByRow(boxes: Box[]): Box[] {
     return rows.flat();
 }
 
-export function extractArtwork(ctx: CanvasRenderingContext2D, box: Box, cardType: { width: number; height: number; left: number; top: number; right: number; bottom: number }): ImageData {
+let sharedArtworkPreviewCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * 直接从原图通过 9 参数 drawImage 裁剪卡图区域，避免每次选卡/微调分配整张 1080p/4K 临时 Canvas
+ */
+export function extractArtworkDataUrlFromImage(
+    image: HTMLImageElement,
+    box: Box,
+    cardType: { width: number; height: number; left: number; top: number; right: number; bottom: number }
+): string {
+    const imgW = Math.max(1, image.naturalWidth || image.width);
+    const imgH = Math.max(1, image.naturalHeight || image.height);
     const cardW = box.x2 - box.x1;
     const cardH = box.y2 - box.y1;
 
-    const left = box.x1 + cardW * (cardType.left / cardType.width);
-    const top = box.y1 + cardH * (cardType.top / cardType.height);
-    const right = box.x1 + cardW * (cardType.right / cardType.width);
-    const bottom = box.y1 + cardH * (cardType.bottom / cardType.height);
+    const rawLeft = box.x1 + cardW * (cardType.left / cardType.width);
+    const rawTop = box.y1 + cardH * (cardType.top / cardType.height);
+    const rawRight = box.x1 + cardW * (cardType.right / cardType.width);
+    const rawBottom = box.y1 + cardH * (cardType.bottom / cardType.height);
 
-    const width = Math.round(right - left);
-    const height = Math.round(bottom - top);
+    const sx = Math.max(0, Math.min(imgW - 1, Math.round(rawLeft)));
+    const sy = Math.max(0, Math.min(imgH - 1, Math.round(rawTop)));
+    const sw = Math.max(1, Math.min(imgW - sx, Math.round(rawRight - rawLeft)));
+    const sh = Math.max(1, Math.min(imgH - sy, Math.round(rawBottom - rawTop)));
 
-    return ctx.getImageData(Math.round(left), Math.round(top), width, height);
-}
-
-// 将 artwork 统一缩放到固定尺寸以保证 hash 计算一致性
-// 无论原图大小如何，都统一到 targetSize x targetSize
-export function upscaleForHash(imageData: ImageData, targetSize: number = 128): ImageData {
-    // 如果已经是目标尺寸，直接返回
-    if (imageData.width === targetSize && imageData.height === targetSize) {
-        return imageData;
+    if (!sharedArtworkPreviewCanvas) {
+        sharedArtworkPreviewCanvas = document.createElement('canvas');
     }
-
-    // 创建临时 canvas 放置原始 ImageData
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = imageData.width;
-    tempCanvas.height = imageData.height;
-    const tempCtx = tempCanvas.getContext('2d')!;
-    tempCtx.putImageData(imageData, 0, 0);
-
-    // 创建目标 canvas 并缩放
-    const scaledCanvas = document.createElement('canvas');
-    scaledCanvas.width = targetSize;
-    scaledCanvas.height = targetSize;
-    const scaledCtx = scaledCanvas.getContext('2d')!;
-
-    // 使用高质量缩放
-    scaledCtx.imageSmoothingEnabled = true;
-    scaledCtx.imageSmoothingQuality = 'high';
-    scaledCtx.drawImage(tempCanvas, 0, 0, targetSize, targetSize);
-
-    return scaledCtx.getImageData(0, 0, targetSize, targetSize);
+    sharedArtworkPreviewCanvas.width = sw;
+    sharedArtworkPreviewCanvas.height = sh;
+    const ctx = sharedArtworkPreviewCanvas.getContext('2d')!;
+    ctx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+    return sharedArtworkPreviewCanvas.toDataURL();
 }
 
 /**
@@ -240,19 +231,6 @@ export class ImageProcessor {
         // 获取数据
         const imageData = this.ctx.getImageData(0, 0, this.targetSize, this.targetSize);
         return new Uint8Array(imageData.data.buffer);
-    }
-
-    public getCanvas(): HTMLCanvasElement {
-        return this.canvas;
-    }
-
-    public getProcessDataURL(
-        sourceCtx: CanvasRenderingContext2D,
-        box: Box,
-        cardType: { width: number; height: number; left: number; top: number; right: number; bottom: number }
-    ): string {
-        this.process(sourceCtx, box, cardType);
-        return this.canvas.toDataURL('image/png');
     }
 }
 

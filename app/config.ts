@@ -3,6 +3,8 @@
  * 所有域名和外部服务地址都在这里管理
  */
 
+import { isLikelyChinaClient } from './utils/browserSafe';
+
 const isDev = process.env.NODE_ENV === 'development';
 
 export const config = {
@@ -27,14 +29,7 @@ export const DECK_CODE_API_PATH = '/v2/deck-code';
 export const getDeckDetailApiPath = (code: string) => `/v2/deck/${encodeURIComponent(code)}`;
 
 export function isChinaNetworkClient(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
-    if (lang.startsWith('zh')) return true;
-    return new Date().getTimezoneOffset() === -480;
-  } catch {
-    return false;
-  }
+  return isLikelyChinaClient();
 }
 
 const EO_CIRCUIT_COOLDOWN_MS = 60_000;

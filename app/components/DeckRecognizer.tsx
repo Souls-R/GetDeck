@@ -9,8 +9,8 @@ import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
-import { extractArtwork, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
-import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, DeckHistory } from '../utils/historyDb';
+import { extractArtworkDataUrlFromImage, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
+import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, MAX_HISTORY_ITEMS, DeckHistory } from '../utils/historyDb';
 import { fetchApi, DECK_CODE_API_PATH } from '../config';
 import { RecognizedCard } from '../types';
 import type { SearchResult } from './ui/CardSearchPanel';
@@ -29,7 +29,6 @@ import {
 
 const CardCanvas = dynamic(() => import('./ui/CardCanvas'), { ssr: false });
 const Sidebar = dynamic(() => import('./ui/Sidebar'), { ssr: false });
-const Magnifier = dynamic(() => import('./ui/Magnifier'), { ssr: false });
 const FloatingToolbar = dynamic(() => import('./ui/FloatingToolbar'), { ssr: false });
 const MobileCardDrawer = dynamic(() => import('./ui/MobileCardDrawer'), { ssr: false });
 const HistoryDrawer = dynamic(() => import('./ui/HistoryDrawer'), { ssr: false });
@@ -176,9 +175,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         risks: DeckRiskItem[];
     }>({ open: false, mode: 'code', risks: [] });
 
-    // 画布缩放状态
-    const [isCanvasZoomed, setIsCanvasZoomed] = useState(false);
-
     // 数据来源类型
     const [sourceType, setSourceType] = useState<'image' | 'ydk'>('image');
 
@@ -216,12 +212,33 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         }
     }, [isMobile, processingStage, sourceType, recognizedCards.length]);
 
-    // Artwork 缓存（避免重复绘制 canvas）
+    // Artwork 缓存（避免重复绘制 canvas）与图片 Blob URL 生命周期回收
     const artworkCacheRef = useRef<Map<string, string>>(new Map());
+    const activeBlobUrlsRef = useRef<Set<string>>(new Set());
+
+    useEffect(() => {
+        const nextUrls = new Set<string>();
+        if (uploadedImage?.src?.startsWith('blob:')) nextUrls.add(uploadedImage.src);
+        if (originalImage?.src?.startsWith('blob:')) nextUrls.add(originalImage.src);
+
+        for (const oldUrl of activeBlobUrlsRef.current) {
+            if (!nextUrls.has(oldUrl)) {
+                URL.revokeObjectURL(oldUrl);
+            }
+        }
+        activeBlobUrlsRef.current = nextUrls;
+    }, [uploadedImage, originalImage]);
 
     useEffect(() => {
         const cache = artworkCacheRef.current;
-        return () => { cache.clear(); };
+        const blobUrls = activeBlobUrlsRef.current;
+        return () => {
+            cache.clear();
+            for (const url of blobUrls) {
+                URL.revokeObjectURL(url);
+            }
+            blobUrls.clear();
+        };
     }, []);
 
     // 使用 ref 存储 processImage 的最新引用，解决闭包陷阱
@@ -250,21 +267,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             return artworkCacheRef.current.get(cacheKey)!;
         }
 
-        // 生成 artwork
-        const canvas = document.createElement('canvas');
-        canvas.width = originalImage.width;
-        canvas.height = originalImage.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(originalImage, 0, 0);
-
+        // 生成 artwork（9 参数 drawImage 直接裁剪目标小块，避免分配整张原图尺寸临时 Canvas）
         const cropConfig = isPendulum ? PENDULUM_CARD : STANDARD_CARD;
-        const artworkData = extractArtwork(ctx, card.box, cropConfig);
-
-        const artworkCanvas = document.createElement('canvas');
-        artworkCanvas.width = artworkData.width;
-        artworkCanvas.height = artworkData.height;
-        artworkCanvas.getContext('2d')!.putImageData(artworkData, 0, 0);
-        const dataUrl = artworkCanvas.toDataURL();
+        const dataUrl = extractArtworkDataUrlFromImage(originalImage, card.box, cropConfig);
 
         // 存入缓存
         artworkCacheRef.current.set(cacheKey, dataUrl);
@@ -276,8 +281,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         originalImage,
         recognizedCards,
         selectedCardIndex,
-        forcePendulumMode,
-        isZoomed: isCanvasZoomed,
         onSelectCard: (index) => {
             if (index === -1) {
                 setSelectedCardIndex(-1);
@@ -288,19 +291,12 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 handleCardSelectFromCanvas(index);
             }
         },
-        onUpdateCardBox: updateCardBox,
-        onReprocessCard: (index) => reprocessCard(index, forcePendulumMode)
     });
 
     const {
-        dragState,
-        magnifier,
         canvasRef,
         containerRef,
         handleMouseDown,
-        handleMouseMove,
-        handleMouseUp,
-        handleMouseLeave
     } = canvasInteraction;
 
     const continueWithUploadedImage = useCallback(async (img: HTMLImageElement, skipAutoCrop = false) => {
@@ -477,7 +473,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 saveYdkHistory(ydkText, cards)
                     .then((history) => {
                         setCurrentHistoryId(history.id);
-                        setHistoryCount((prev) => prev + 1);
+                        setHistoryCount((prev) => Math.min(MAX_HISTORY_ITEMS, prev + 1));
                     })
                     .catch(console.error);
             }
@@ -498,7 +494,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         const handlePaste = (e: ClipboardEvent) => {
             // 先检查文本是否为 YDK
             const text = e.clipboardData?.getData('text/plain');
-            console.log('Paste detected, text:', text?.substring(0, 50), 'isYdk:', text ? isYdkText(text) : false);
             if (text && isYdkText(text)) {
                 e.preventDefault();
                 handleYdkImport(text);
@@ -579,7 +574,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             saveHistory(originalImage, recognizedCards)
                 .then((history) => {
                     setCurrentHistoryId(history.id);
-                    setHistoryCount((prev) => prev + 1);
+                    setHistoryCount((prev) => Math.min(MAX_HISTORY_ITEMS, prev + 1));
                 })
                 .catch(console.error);
         }
@@ -683,20 +678,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             return;
         }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = originalImage.width;
-        canvas.height = originalImage.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(originalImage, 0, 0);
-
         const cropConfig = isPendulum ? PENDULUM_CARD : STANDARD_CARD;
-        const artworkData = extractArtwork(ctx, card.box, cropConfig);
-
-        const artworkCanvas = document.createElement('canvas');
-        artworkCanvas.width = artworkData.width;
-        artworkCanvas.height = artworkData.height;
-        artworkCanvas.getContext('2d')!.putImageData(artworkData, 0, 0);
-        setSelectedCardArtwork(artworkCanvas.toDataURL());
+        setSelectedCardArtwork(extractArtworkDataUrlFromImage(originalImage, card.box, cropConfig));
     }, [originalImage, recognizedCards]);
 
     const handleCardSelect = useCallback(async (index: number, _fromList?: boolean) => {
@@ -955,20 +938,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
         // 直接使用新 box 更新预览
         if (originalImage) {
-            const canvas = document.createElement('canvas');
-            canvas.width = originalImage.width;
-            canvas.height = originalImage.height;
-            const ctx = canvas.getContext('2d')!;
-            ctx.drawImage(originalImage, 0, 0);
-
             const cropConfig = forcePendulumMode ? PENDULUM_CARD : STANDARD_CARD;
-            const artworkData = extractArtwork(ctx, newBox, cropConfig);
-
-            const artworkCanvas = document.createElement('canvas');
-            artworkCanvas.width = artworkData.width;
-            artworkCanvas.height = artworkData.height;
-            artworkCanvas.getContext('2d')!.putImageData(artworkData, 0, 0);
-            setSelectedCardArtwork(artworkCanvas.toDataURL());
+            setSelectedCardArtwork(extractArtworkDataUrlFromImage(originalImage, newBox, cropConfig));
         }
 
         void reprocessCard(selectedCardIndex, forcePendulumMode, newBox).then((nextCards) => {
@@ -1305,8 +1276,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 </div>
             )}
 
-            {magnifier.show && <Magnifier {...magnifier} />}
-
             <Header
                 show={originalImage !== null || sourceType === 'ydk' || (uploadedImage !== null && !showCropper)}
                 onQuickStart={() => setShowWelcome(true)}
@@ -1438,17 +1407,12 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             originalImage={originalImage}
                             recognizedCards={recognizedCards}
                             selectedCardIndex={selectedCardIndex}
-                            isDragging={dragState.isDragging}
                             canvasRef={canvasRef}
                             containerRef={containerRef}
                             onMouseDown={handleMouseDown}
-                            onMouseMove={handleMouseMove}
-                            onMouseUp={handleMouseUp}
-                            onMouseLeave={handleMouseLeave}
                             onCardTap={isMobile ? (index) => {
                                 handleCardSelectFromCanvas(index);
                             } : undefined}
-                            onZoomChange={setIsCanvasZoomed}
                             onBackgroundClick={!isMobile ? () => setSelectedCardIndex(-1) : undefined}
                             cardSeverity={deckDiagnostics?.cardSeverity}
                         />

@@ -131,8 +131,6 @@ export default function ShareModal({ isOpen, onClose, deckCode, recognizedCards 
 
             setStatusText(t('share.generatingImage'));
 
-            console.log('ShareModal generating:', { main: mainDeckCards.length, extra: extraDeckCards.length });
-
             const canvas = canvasRef.current;
             if (!canvas) return;
 

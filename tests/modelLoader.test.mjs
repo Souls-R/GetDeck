@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
-const source = await readFile(new URL('../app/utils/modelLoader.ts', import.meta.url), 'utf8');
+const browserSafeSrc = await readFile(new URL('../app/utils/browserSafe.ts', import.meta.url), 'utf8');
+const browserSafeJs = ts.transpileModule(browserSafeSrc, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const browserSafeUrl = `data:text/javascript;base64,${Buffer.from(browserSafeJs).toString('base64')}`;
+
+const source = (await readFile(new URL('../app/utils/modelLoader.ts', import.meta.url), 'utf8'))
+    .replace("from './browserSafe'", `from '${browserSafeUrl}'`);
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
 const { loadModel, flushModelBackgroundUpdate } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 const bytes = new Uint8Array([1, 2, 3, 4]);

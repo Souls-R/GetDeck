@@ -6,13 +6,9 @@ interface CardCanvasProps {
     originalImage: HTMLImageElement | null;
     recognizedCards: RecognizedCard[];
     selectedCardIndex: number;
-    isDragging: boolean;
     canvasRef: React.RefObject<HTMLCanvasElement | null>;
     containerRef: React.RefObject<HTMLDivElement | null>;
     onMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
-    onMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void;
-    onMouseUp: () => void;
-    onMouseLeave: () => void;
     onCardTap?: (index: number) => void;
     onZoomChange?: (isZoomed: boolean) => void;
     onBackgroundClick?: () => void;
@@ -23,13 +19,9 @@ export default function CardCanvas({
     originalImage,
     recognizedCards,
     selectedCardIndex,
-    isDragging,
     canvasRef,
     containerRef,
     onMouseDown,
-    onMouseMove,
-    onMouseUp,
-    onMouseLeave,
     onCardTap,
     onZoomChange,
     onBackgroundClick,
@@ -477,7 +469,7 @@ export default function CardCanvas({
             {/* Canvas面板 */}
             <div
                 ref={panelRef}
-                className={`panel panel-elevated overflow-hidden relative ${!originalImage ? 'opacity-0 pointer-events-none' : ''} ${isDragging ? 'scale-[1.005]' : ''} ${isPanDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                className={`panel panel-elevated overflow-hidden relative ${!originalImage ? 'opacity-0 pointer-events-none' : ''} ${isPanDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
                 style={{
                     touchAction: 'none',
                     willChange: 'transform'
@@ -492,9 +484,6 @@ export default function CardCanvas({
                 <canvas
                     ref={canvasRef}
                     onMouseDown={onMouseDown}
-                    onMouseMove={onMouseMove}
-                    onMouseUp={onMouseUp}
-                    onMouseLeave={onMouseLeave}
                     className="block"
                     style={{ opacity: originalImage ? 1 : 0 }}
                 />
@@ -529,7 +518,7 @@ export default function CardCanvas({
                             const anomaly = cardSeverity?.get(i);
                             if (isSelected) {
                                 strokeColor = '#8b5cf6';
-                                strokeWidth = isDragging ? 3 : 2;
+                                strokeWidth = 2;
                                 fillColor = 'rgba(139, 92, 246, 0.15)';
                             } else if (anomaly === 'high') {
                                 strokeColor = 'rgba(239, 68, 68, 0.95)';

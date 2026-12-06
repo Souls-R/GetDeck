@@ -5,6 +5,17 @@ export function isAppleTouchDevice(): boolean {
     return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
 }
 
+export function isLikelyChinaClient(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+        const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
+        if (lang.startsWith('zh')) return true;
+        return new Date().getTimezoneOffset() === -480;
+    } catch {
+        return false;
+    }
+}
+
 export function shouldSkipIdleWarmup(): boolean {
     if (typeof navigator === 'undefined') return false;
     const conn = (navigator as Navigator & {

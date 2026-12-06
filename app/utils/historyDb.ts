@@ -15,6 +15,22 @@ export interface DeckHistory {
 const DB_NAME = 'getdeck-history';
 const DB_VERSION = 1;
 const STORE_NAME = 'history';
+export const MAX_HISTORY_ITEMS = 30;
+
+function pruneOldHistoryInStore(store: IDBObjectStore, maxItems = MAX_HISTORY_ITEMS): void {
+  const index = store.index('createdAt');
+  let seen = 0;
+  const cursorReq = index.openCursor(null, 'prev');
+  cursorReq.onsuccess = () => {
+    const cursor = cursorReq.result;
+    if (!cursor) return;
+    seen += 1;
+    if (seen > maxItems) {
+      cursor.delete();
+    }
+    cursor.continue();
+  };
+}
 
 let dbInstance: IDBDatabase | null = null;
 
@@ -137,10 +153,11 @@ export async function saveHistory(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    const request = store.add(history);
+    store.add(history);
+    pruneOldHistoryInStore(store);
 
-    request.onsuccess = () => resolve(history);
-    request.onerror = () => reject(request.error);
+    transaction.oncomplete = () => resolve(history);
+    transaction.onerror = () => reject(transaction.error);
   });
 }
 
@@ -173,10 +190,11 @@ export async function saveYdkHistory(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    const request = store.add(history);
+    store.add(history);
+    pruneOldHistoryInStore(store);
 
-    request.onsuccess = () => resolve(history);
-    request.onerror = () => reject(request.error);
+    transaction.oncomplete = () => resolve(history);
+    transaction.onerror = () => reject(transaction.error);
   });
 }
 

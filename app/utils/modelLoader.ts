@@ -1,3 +1,11 @@
+import {
+    fetchBytesWithStallTimeout,
+    isLikelyChinaClient,
+    isPageHidden,
+    isTransientStreamError,
+    waitUntilPageVisible,
+} from './browserSafe';
+
 export interface ModelManifest {
     version: string;
     url: string;
@@ -45,16 +53,6 @@ function validManifest(value: unknown): value is ModelManifest {
         && isAllowedAssetUrl(item.url)
         && (item.chinaUrl === undefined || isAllowedAssetUrl(item.chinaUrl))
         && typeof item.sha256 === 'string' && /^[a-f0-9]{64}$/.test(item.sha256);
-}
-
-function isChinaClient(): boolean {
-    try {
-        const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : '';
-        if (lang.startsWith('zh')) return true;
-        return new Date().getTimezoneOffset() === -480;
-    } catch {
-        return false;
-    }
 }
 
 function isTarGzUrl(url: string): boolean {
@@ -116,40 +114,6 @@ async function bestEffort<T>(operation: () => Promise<T>): Promise<T | undefined
     try { return await operation(); } catch { return undefined; }
 }
 
-function isDocHidden(): boolean {
-    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
-}
-
-function waitForDocVisible(maxWaitMs = 60_000): Promise<void> {
-    if (!isDocHidden() || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
-        return Promise.resolve();
-    }
-    return new Promise<void>((resolve) => {
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            document.removeEventListener('visibilitychange', onVis);
-            resolve();
-        };
-        const onVis = () => {
-            if (!isDocHidden()) finish();
-        };
-        const timer = setTimeout(finish, maxWaitMs);
-        document.addEventListener('visibilitychange', onVis);
-    });
-}
-
-function isAbortedOrTransient(error: unknown): boolean {
-    if (!error || typeof error !== 'object') return false;
-    const err = error as { name?: string; message?: string };
-    if (err.name === 'AbortError' || err.name === 'TypeError') return true;
-    return /aborted|BodyStreamBuffer|stalled|timed out|Failed to fetch|Load failed|network/i.test(err.message || '');
-}
-
-// Self-contained streaming fetch with separate connect (TTFB) and stream-stall (0 B/s idle) timeouts.
-// Pauses countdowns while document.visibilityState === 'hidden' (e.g. mobile photo picker) and resumes on return.
 async function fetchBufferWithStallTimeout(
     url: string,
     init: RequestInit,
@@ -157,116 +121,16 @@ async function fetchBufferWithStallTimeout(
     stallTimeoutMs: number,
     onProgress?: (received: number, total: number) => void,
 ): Promise<ArrayBuffer> {
-    const controller = new AbortController();
-    let connectTimer: ReturnType<typeof setTimeout> | null = null;
-    let stallTimer: ReturnType<typeof setTimeout> | null = null;
-    let phase: 'connect' | 'stream' | 'done' = 'connect';
-
-    const clearConnect = () => {
-        if (connectTimer !== null) {
-            clearTimeout(connectTimer);
-            connectTimer = null;
-        }
-    };
-    const clearStall = () => {
-        if (stallTimer !== null) {
-            clearTimeout(stallTimer);
-            stallTimer = null;
-        }
-    };
-    const armConnect = () => {
-        clearConnect();
-        if (isDocHidden()) return;
-        connectTimer = setTimeout(() => {
-            controller.abort(new Error(`Connect timed out after ${connectTimeoutMs}ms`));
-        }, connectTimeoutMs);
-    };
-    const armStall = () => {
-        clearStall();
-        if (isDocHidden()) return;
-        stallTimer = setTimeout(() => {
-            controller.abort(new Error(`Download stalled for ${stallTimeoutMs}ms`));
-        }, stallTimeoutMs);
-    };
-
-    const onVisibilityChange = () => {
-        if (isDocHidden()) {
-            clearConnect();
-            clearStall();
-        } else if (phase === 'connect') {
-            armConnect();
-        } else if (phase === 'stream') {
-            armStall();
-        }
-    };
-
-    const hasDocListener = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
-    if (hasDocListener) {
-        document.addEventListener('visibilitychange', onVisibilityChange);
+    const bytes = await fetchBytesWithStallTimeout(url, {
+        init,
+        connectTimeoutMs,
+        stallTimeoutMs,
+        onProgress,
+    });
+    if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+        return bytes.buffer as ArrayBuffer;
     }
-
-    try {
-        let response: Response;
-        armConnect();
-        try {
-            response = await fetch(url, { ...init, signal: controller.signal });
-        } finally {
-            clearConnect();
-        }
-
-        if (!response.ok) {
-            throw new Error(`Model download failed: ${response.status}`);
-        }
-
-        phase = 'stream';
-        const totalHeader = Number(response.headers.get('content-length'));
-        const total = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : 0;
-
-        if (!response.body) {
-            armStall();
-            try {
-                const buffer = await response.arrayBuffer();
-                onProgress?.(buffer.byteLength, total || buffer.byteLength);
-                return buffer;
-            } finally {
-                clearStall();
-            }
-        }
-
-        const reader = response.body.getReader();
-        const chunks: Uint8Array[] = [];
-        let received = 0;
-        try {
-            while (true) {
-                armStall();
-                const { done, value } = await reader.read();
-                if (done) break;
-                if (value && value.byteLength > 0) {
-                    chunks.push(value);
-                    received += value.byteLength;
-                    onProgress?.(received, total);
-                }
-            }
-        } finally {
-            clearStall();
-            reader.releaseLock();
-        }
-
-        const bytes = new Uint8Array(received);
-        let offset = 0;
-        for (const chunk of chunks) {
-            bytes.set(chunk, offset);
-            offset += chunk.byteLength;
-        }
-        return bytes.buffer;
-    } finally {
-        phase = 'done';
-        clearConnect();
-        clearStall();
-        if (hasDocListener) {
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-        }
-    }
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 async function fetchRemoteManifest(connectMs: number, stallMs: number): Promise<ModelManifest | null> {
@@ -329,8 +193,8 @@ async function downloadVerifiedModel(
     let lastError: unknown = null;
     for (const candidate of candidates) {
         try {
-            if (isDocHidden()) {
-                await waitForDocVisible();
+            if (isPageHidden()) {
+                await waitUntilPageVisible();
             }
             const init: RequestInit = candidate.url.startsWith('/')
                 ? { cache: 'no-store' }
@@ -351,8 +215,8 @@ async function downloadVerifiedModel(
             return modelBuffer;
         } catch (error) {
             lastError = error;
-            if (isDocHidden() && isAbortedOrTransient(error)) {
-                await waitForDocVisible();
+            if (isPageHidden() && isTransientStreamError(error)) {
+                await waitUntilPageVisible();
             }
         }
     }
@@ -397,7 +261,7 @@ export async function loadModel(
         primaryStallMs: timeoutOverrides.primaryStallMs ?? 12_000,
         fallbackConnectMs: timeoutOverrides.fallbackConnectMs ?? 8_000,
         fallbackStallMs: timeoutOverrides.fallbackStallMs ?? 20_000,
-        chinaClient: timeoutOverrides.chinaClient ?? isChinaClient(),
+        chinaClient: timeoutOverrides.chinaClient ?? isLikelyChinaClient(),
     };
 
     report({ stage: 'cache', percent: null });
