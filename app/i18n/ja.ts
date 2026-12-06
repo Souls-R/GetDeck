@@ -201,7 +201,7 @@ const ja: Translations = {
     mainDeckTooFew: 'メインデッキが40枚未満のため、ゲーム内でデッキが検索できない場合があります。デッキリストの編集機能でカードを追加できます',
   },
   deckRisk: {
-    modalTitle: '生成前に {count} 件の確認事項が見つかりました',
+    modalTitle: '{count} 件の問題が見つかりました',
     modalSubtitle: '絵違い・反射による誤認識や枚数超過の可能性があります。ハイライトされたカードを確認してから生成することをおすすめします',
     reviewBtn: '戻って確認',
     proceedBtn: 'それでも生成',

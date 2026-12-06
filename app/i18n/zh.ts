@@ -199,7 +199,7 @@ const zh = {
     mainDeckTooFew: '主卡组不足40张，游戏内可能搜索不到该卡组。可以使用卡组列表的编辑功能补充卡片',
   },
   deckRisk: {
-    modalTitle: '生成前发现 {count} 项风险提示',
+    modalTitle: '发现 {count} 个问题',
     modalSubtitle: '可能存在异画/反光错识或张数超限，建议核对标色卡片后再生成',
     reviewBtn: '返回核对',
     proceedBtn: '仍然生成',

@@ -201,7 +201,7 @@ const en: Translations = {
     mainDeckTooFew: 'Main deck has fewer than 40 cards, the deck may not be searchable in-game. You can use the deck list edit feature to add more cards',
   },
   deckRisk: {
-    modalTitle: '{count} Potential Issue(s) Detected Before Generation',
+    modalTitle: '{count} Issue(s) Found',
     modalSubtitle: 'Some cards may be misrecognized (alt-art / glare) or exceed deck limits. Please review highlighted cards before generating.',
     reviewBtn: 'Review Deck',
     proceedBtn: 'Generate Anyway',
