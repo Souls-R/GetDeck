@@ -227,7 +227,7 @@ const en: Translations = {
     cardBannerMainInExtra: 'Located in Extra Deck row, but recognized as a Main Deck card',
     cardBannerOverThree: '{copies} copies of this card detected (max 3)',
     cardBannerForbidden: 'Master Duel Forbidden card — please verify recognition',
-    cardBannerLimit: 'Exceeds current Master Duel banlist limit',
+    cardBannerLimit: 'Exceeds current Master Duel banlist limit ({copies}/{limit})',
     cardBannerLowConf: 'Low visual match confidence — check original image or alternate matches',
   },
   notFound: {

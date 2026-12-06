@@ -225,7 +225,7 @@ const zh = {
     cardBannerMainInExtra: '位于额外卡组区域，但被识别为主卡组卡片',
     cardBannerOverThree: '同名卡投入达到 {copies} 张（上限 3 张）',
     cardBannerForbidden: 'Master Duel 当前禁止卡，请核对识别是否正确',
-    cardBannerLimit: '超出 Master Duel 当前禁卡表限制',
+    cardBannerLimit: '超出 Master Duel 当前禁卡表限制（{copies}/{limit}）',
     cardBannerLowConf: '卡图特征差异偏大，建议对比原图或切换备选匹配',
   },
   notFound: {

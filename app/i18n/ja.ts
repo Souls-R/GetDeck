@@ -227,7 +227,7 @@ const ja: Translations = {
     cardBannerMainInExtra: 'EXデッキ領域にありますが、メインデッキのカードとして認識されています',
     cardBannerOverThree: '同名カードが {copies} 枚検出されています（上限3枚）',
     cardBannerForbidden: 'Master Duel 禁止カードです。認識結果が正しいかご確認ください',
-    cardBannerLimit: 'Master Duel 現在のリミットレギュレーション制限を超過しています',
+    cardBannerLimit: 'Master Duel 現在のリミットレギュレーション制限を超過しています（{copies}/{limit}）',
     cardBannerLowConf: '画像特徴の差が大きいため、元画像や別候補をご確認ください',
   },
   notFound: {
