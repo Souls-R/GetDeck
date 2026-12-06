@@ -18,7 +18,12 @@ const DB_VERSION = 1;
 const STORE_META = 'meta';
 const STORE_CARDS = 'cards';
 const META_VERSION_KEY = 'card_data_hash';
+const CACHE_SCHEMA_REV = 'v2';
 const MAX_PERSISTED_CARDS = 5000;
+
+function toStampedHash(versionHash: string): string {
+    return `${versionHash}:${CACHE_SCHEMA_REV}`;
+}
 
 function openCardInfoDb(): Promise<IDBDatabase | null> {
     if (typeof indexedDB === 'undefined') {
@@ -59,12 +64,13 @@ const indexedDbAdapter: CardInfoPersistenceAdapter = {
                 let records: PersistedCardRecord[] = [];
                 const metaReq = metaStore.get(META_VERSION_KEY);
 
+                const stampedHash = toStampedHash(versionHash);
                 metaReq.onsuccess = () => {
                     const savedHash = metaReq.result?.hash;
-                    if (savedHash !== versionHash) {
+                    if (savedHash !== stampedHash) {
                         // card_data version changed: atomically wipe stale card details and stamp new version hash.
                         cardsStore.clear();
-                        metaStore.put({ key: META_VERSION_KEY, hash: versionHash });
+                        metaStore.put({ key: META_VERSION_KEY, hash: stampedHash });
                         records = [];
                         return;
                     }
@@ -110,11 +116,12 @@ const indexedDbAdapter: CardInfoPersistenceAdapter = {
                 const metaStore = tx.objectStore(STORE_META);
                 const cardsStore = tx.objectStore(STORE_CARDS);
 
+                const stampedHash = toStampedHash(versionHash);
                 const metaReq = metaStore.get(META_VERSION_KEY);
                 metaReq.onsuccess = () => {
-                    if (metaReq.result?.hash !== versionHash) {
+                    if (metaReq.result?.hash !== stampedHash) {
                         cardsStore.clear();
-                        metaStore.put({ key: META_VERSION_KEY, hash: versionHash });
+                        metaStore.put({ key: META_VERSION_KEY, hash: stampedHash });
                     }
                     const countReq = cardsStore.count();
                     countReq.onsuccess = () => {
