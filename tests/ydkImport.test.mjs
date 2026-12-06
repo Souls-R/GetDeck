@@ -232,8 +232,14 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
         assert.equal(configMod.getCardImageUrl(89631139, 'ja'), 'https://cdn.233.momobako.com/ygoimg/jp/89631139.webp');
         assert.equal(configMod.getCardImageUrl(89631139, 'en'), 'https://img.get-deck.com/en/89631139');
         assert.equal(configMod.getCorsCardImageUrl(89631139, 'zh'), 'https://img.get-deck.com/zh/89631139');
+        assert.equal(configMod.getCardThumbnailUrl(89631139, 'zh', 'half'), 'https://cdn.233.momobako.com/ygoimg/sc/89631139.webp!half');
+        assert.equal(configMod.getCardThumbnailUrl(89631139, 'zh', 'mini'), 'https://cdn.233.momobako.com/ygoimg/sc/89631139.webp!thumb2');
         assert.equal(
             configMod.resolveFallbackCardImageUrl('https://cdn.233.momobako.com/ygoimg/sc/89631139.webp'),
+            'https://img.get-deck.com/zh/89631139',
+        );
+        assert.equal(
+            configMod.resolveFallbackCardImageUrl('https://cdn.233.momobako.com/ygoimg/sc/89631139.webp!half'),
             'https://img.get-deck.com/zh/89631139',
         );
 

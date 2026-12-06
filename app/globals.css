@@ -134,13 +134,9 @@ body {
   width: 6px;
 }
 
-/* 图片抗锯齿优化 */
+/* 图片平滑缩放（避免 crisp-edges 最近邻采样与强制 GPU 层导致缩略图出现高频噪点/摩尔纹） */
 img {
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  transform: translateZ(0);
+  image-rendering: auto;
 }
 
 /* 卡片图片特殊优化 */

@@ -97,10 +97,32 @@ export const getCardImageUrl = (id: number, locale: string) => {
 };
 
 /**
+ * 缩略图展示地址：
+ * - 国内客户端优先使用又拍云服务端 Lanczos 预缩放规格（!half = 200x290 约 12KB，!thumb2 = 82x120 约 3.5KB），
+ *   既避免原图 680x986 在浏览器大幅缩小产生高频采样噪点，也将整套卡组加载体积缩减 90%+
+ * - 海外客户端或英文卡图回退 img.get-deck.com
+ */
+export const getCardThumbnailUrl = (
+  id: number,
+  locale: string,
+  size: 'half' | 'mini' = 'half'
+) => {
+  const lang = CARD_IMAGE_LANG_FALLBACK[locale] ?? 'zh';
+  if (lang !== 'en' && isChinaNetworkClient()) {
+    const upyunDir = lang === 'ja' ? 'jp' : 'sc';
+    const suffix = size === 'mini' ? '!thumb2' : '!half';
+    return `https://cdn.233.momobako.com/ygoimg/${upyunDir}/${id}.webp${suffix}`;
+  }
+  return `https://img.get-deck.com/${lang}/${id}`;
+};
+
+/**
  * 从又拍云 URL 推导 img.get-deck.com 兜底 URL（若百鸽尚未收录极新卡返回 404 时自动回退）
  */
 export function resolveFallbackCardImageUrl(currentSrc: string): string | null {
-  const m = currentSrc.match(/^https:\/\/cdn\.233\.momobako\.com\/ygoimg\/(sc|jp)\/(\d+)\.webp$/);
+  const m = currentSrc.match(
+    /^https:\/\/cdn\.233\.momobako\.com\/ygoimg\/(sc|jp)\/(\d+)\.webp(?:!(?:half|thumb2|thumb))?$/
+  );
   if (!m) return null;
   const lang = m[1] === 'jp' ? 'ja' : 'zh';
   return `https://img.get-deck.com/${lang}/${m[2]}`;
