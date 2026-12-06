@@ -50,8 +50,8 @@ export interface UseRecognitionReturn {
     // 方法
     processImage: (img: HTMLImageElement) => Promise<void>;
     selectCard: (index: number) => Promise<void>;
-    reprocessCard: (index: number, forcePendulum?: boolean, boxOverride?: Box) => Promise<void>;
-    handleSelectAltMatch: (matchIndex: number) => void;
+    reprocessCard: (index: number, forcePendulum?: boolean, boxOverride?: Box) => Promise<RecognizedCard[] | undefined>;
+    handleSelectAltMatch: (matchIndex: number) => RecognizedCard[] | undefined;
     updateCardBox: (index: number, box: Box) => void;
     setOriginalImage: (img: HTMLImageElement | null) => void;
     setSelectedCardIndex: (index: number) => void;
@@ -335,7 +335,7 @@ export function useRecognition(): UseRecognitionReturn {
                         bestMatchResult = {
                             distance: bestDist,
                             matches: allMatches.slice(0, 3).map((m: any) => ({
-                                id: m.id,
+                                id: Number(m.id),
                                 name: m.name,
                                 distance: m.distance,
                                 cardType: m.cardType,
@@ -436,11 +436,12 @@ export function useRecognition(): UseRecognitionReturn {
     // 重新处理卡片
     // box 参数可选，如果传入则使用传入的 box，否则从 recognizedCards 读取
     // 这解决了状态更新时序问题：当调用者已经有新的 box 时，直接传入避免读取旧状态
-    const reprocessCard = useCallback(async (index: number, forcePendulum: boolean = false, boxOverride?: Box) => {
+    const reprocessCard = useCallback(async (index: number, forcePendulum?: boolean, boxOverride?: Box): Promise<RecognizedCard[] | undefined> => {
         const runtime = runtimeRef.current;
-        if (!originalImage || !runtime) return;
+        if (!originalImage || !runtime) return undefined;
         const { database: currentWasmDb, getPhashRaw } = runtime;
         const card = recognizedCards[index];
+        if (!card) return undefined;
         const box = boxOverride || card.box;
 
         const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -452,7 +453,6 @@ export function useRecognition(): UseRecognitionReturn {
         let bestMatchResult = { distance: Infinity, matches: [] as Match[], hashStandard: '', hashPendulum: '' };
 
         const imageProcessor = new ImageProcessor(128);
-        const startTime = performance.now();
         let sampleCount = 0;
 
         for (const offset of SAMPLE_OFFSETS) {
@@ -471,19 +471,26 @@ export function useRecognition(): UseRecognitionReturn {
             const hashStandard = getPhashRaw(dataStandard, 128, 128);
             const hashPendulum = getPhashRaw(dataPendulum, 128, 128);
 
-            const matchesStandard = currentWasmDb.find_best_match(hashStandard, 'standard');
-            const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
-            const allMatches = [...matchesStandard, ...matchesPendulum].sort(
-                (a: any, b: any) => a.distance - b.distance
-            );
+            let candidateMatches: any[];
+            if (forcePendulum === true) {
+                candidateMatches = Array.from(currentWasmDb.find_best_match(hashPendulum, 'pendulum'));
+            } else if (forcePendulum === false) {
+                candidateMatches = Array.from(currentWasmDb.find_best_match(hashStandard, 'standard'));
+            } else {
+                const matchesStandard = currentWasmDb.find_best_match(hashStandard, 'standard');
+                const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
+                candidateMatches = [...matchesStandard, ...matchesPendulum].sort(
+                    (a: any, b: any) => a.distance - b.distance
+                );
+            }
 
-            const bestDist = allMatches[0]?.distance || Infinity;
+            const bestDist = candidateMatches[0]?.distance ?? Infinity;
 
             if (bestDist < bestMatchResult.distance) {
                 bestMatchResult = {
                     distance: bestDist,
-                    matches: allMatches.slice(0, 3).map((m: any) => ({
-                        id: m.id,
+                    matches: candidateMatches.slice(0, 3).map((m: any) => ({
+                        id: Number(m.id),
                         name: m.name,
                         distance: m.distance,
                         cardType: m.cardType,
@@ -500,38 +507,42 @@ export function useRecognition(): UseRecognitionReturn {
             }
         }
 
-        // console.log(`[Reprocess Card ${index}] Processed with ${sampleCount} samples, best distance: ${bestMatchResult.distance}. Time: ${(performance.now() - startTime).toFixed(1)}ms`);
-
         const matches = bestMatchResult.matches;
         const hashStandard = bestMatchResult.hashStandard;
         const hashPendulum = bestMatchResult.hashPendulum;
 
-        setRecognizedCards(prev => {
-            const next = [...prev];
-            next[index] = {
-                ...next[index],
-                matches,
-                selectedMatchIndex: 0,
-                hashStandard,
-                hashPendulum
-            };
-            return next;
-        });
+        const nextCards = recognizedCards.map((c, idx) =>
+            idx === index
+                ? {
+                      ...c,
+                      box,
+                      matches,
+                      selectedMatchIndex: 0,
+                      hashStandard,
+                      hashPendulum,
+                      isEdited: true,
+                  }
+                : c
+        );
+
+        setRecognizedCards(nextCards);
 
         if (matches.length > 0) {
             latestRequestedNameRef.current = matches[0].name;
             await fetchCardInfo(matches[0].name, matches[0].id, true);
         }
+        return nextCards;
     }, [originalImage, recognizedCards, fetchCardInfo]);
 
     // 选择备选匹配
-    const handleSelectAltMatch = useCallback((matchIndex: number) => {
-        if (selectedCardIndex === -1) return;
-        setRecognizedCards(prev => {
-            const next = [...prev];
-            next[selectedCardIndex].selectedMatchIndex = matchIndex;
-            return next;
-        });
+    const handleSelectAltMatch = useCallback((matchIndex: number): RecognizedCard[] | undefined => {
+        if (selectedCardIndex === -1 || !recognizedCards[selectedCardIndex]) return undefined;
+        const nextCards = recognizedCards.map((c, idx) =>
+            idx === selectedCardIndex
+                ? { ...c, selectedMatchIndex: matchIndex, isEdited: true }
+                : c
+        );
+        setRecognizedCards(nextCards);
 
         const card = recognizedCards[selectedCardIndex];
         const newMatch = card.matches[matchIndex];
@@ -539,6 +550,7 @@ export function useRecognition(): UseRecognitionReturn {
             latestRequestedNameRef.current = newMatch.name;
             fetchCardInfo(newMatch.name, newMatch.id, true);
         }
+        return nextCards;
     }, [selectedCardIndex, recognizedCards, fetchCardInfo]);
 
     // 更新卡片框位置

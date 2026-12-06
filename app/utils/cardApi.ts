@@ -353,38 +353,160 @@ export async function fetchCardInfo(name: string, id: number): Promise<CardInfo 
   return globalCardInfoCache[name] || null;
 }
 
-function buildMonsterTypeLineFromYgoType(type: number): string | undefined {
-  if (!(type & 0x1)) return undefined;
-  const parts: string[] = [];
-  if (type & 0x40) parts.push('Fusion');
-  if (type & 0x2000) parts.push('Synchro');
-  if (type & 0x800000) parts.push('Xyz');
-  if (type & 0x4000000) parts.push('Link');
-  if (type & 0x200) parts.push('Ritual');
-  if (type & 0x1000000) parts.push('Pendulum');
-  if (type & 0x1000) parts.push('Tuner');
-  if (type & 0x20) parts.push('Effect');
-  if (type & 0x10) parts.push('Normal');
-  return parts.join(' / ') || 'Effect';
+const YGO_RACE_MAP: [number, string][] = [
+  [0x1, 'Warrior'],
+  [0x2, 'Spellcaster'],
+  [0x4, 'Fairy'],
+  [0x8, 'Fiend'],
+  [0x10, 'Zombie'],
+  [0x20, 'Machine'],
+  [0x40, 'Aqua'],
+  [0x80, 'Pyro'],
+  [0x100, 'Rock'],
+  [0x200, 'Winged Beast'],
+  [0x400, 'Plant'],
+  [0x800, 'Insect'],
+  [0x1000, 'Thunder'],
+  [0x2000, 'Dragon'],
+  [0x4000, 'Beast'],
+  [0x8000, 'Beast-Warrior'],
+  [0x10000, 'Dinosaur'],
+  [0x20000, 'Fish'],
+  [0x40000, 'Sea Serpent'],
+  [0x80000, 'Reptile'],
+  [0x100000, 'Psychic'],
+  [0x200000, 'Divine-Beast'],
+  [0x800000, 'Wyrm'],
+  [0x1000000, 'Cyberse'],
+  [0x2000000, 'Illusion'],
+];
+
+const YGO_ATTR_MAP: [number, string][] = [
+  [0x1, 'EARTH'],
+  [0x2, 'WATER'],
+  [0x4, 'FIRE'],
+  [0x8, 'WIND'],
+  [0x10, 'LIGHT'],
+  [0x20, 'DARK'],
+  [0x40, 'DIVINE'],
+];
+
+const YGO_LINK_MARKER_MAP: [number, string][] = [
+  [0x001, 'Bottom-Left'],
+  [0x002, 'Bottom'],
+  [0x004, 'Bottom-Right'],
+  [0x008, 'Left'],
+  [0x020, 'Right'],
+  [0x040, 'Top-Left'],
+  [0x080, 'Top'],
+  [0x100, 'Top-Right'],
+];
+
+function buildTypeLineFromYgoBitmask(type: number, raceMask = 0): string | undefined {
+  if (type & 0x1) {
+    const parts: string[] = [];
+    const raceEntry = YGO_RACE_MAP.find(([bit]) => (raceMask & bit) !== 0);
+    if (raceEntry) parts.push(raceEntry[1]);
+    if (type & 0x40) parts.push('Fusion');
+    if (type & 0x2000) parts.push('Synchro');
+    if (type & 0x800000) parts.push('Xyz');
+    if (type & 0x4000000) parts.push('Link');
+    if (type & 0x80) parts.push('Ritual');
+    if (type & 0x1000000) parts.push('Pendulum');
+    if (type & 0x1000) parts.push('Tuner');
+    if (type & 0x200000) parts.push('Flip');
+    if (type & 0x400000) parts.push('Toon');
+    if (type & 0x200) parts.push('Spirit');
+    if (type & 0x400) parts.push('Union');
+    if (type & 0x800) parts.push('Gemini');
+    if (type & 0x20) parts.push('Effect');
+    if (type & 0x10) parts.push('Normal');
+    return parts.join(' / ') || 'Effect';
+  }
+  if ((type & 0x2) || (type & 0x4)) {
+    if (type & 0x10000) return 'Quick-Play';
+    if (type & 0x20000) return 'Continuous';
+    if (type & 0x40000) return 'Equip';
+    if (type & 0x80000) return 'Field';
+    if (type & 0x100000) return 'Counter';
+    if (type & 0x80) return 'Ritual';
+    return 'Normal';
+  }
+  return undefined;
 }
 
-function buildCardInfoFromYgocdb(hit: any, fallbackPw: number): { name: string; konamiId: number; password: number; cardInfo: CardInfo } {
-  const zhName = hit.md_name || hit.cn_name || hit.sc_name || hit.en_name || String(fallbackPw);
-  const type = hit.data?.type ?? 0;
-  const cardType = (type & 0x1) ? 'Monster' : (type & 0x2) ? 'Spell' : 'Trap';
-  const password = Number(hit.id) || fallbackPw;
-  const konamiId = Number(hit.cid) || password;
+export function buildCardInfoFromYgocdb(
+  hit: any,
+  fallbackPw = 0
+): { name: string; konamiId: number; password: number; cardInfo: CardInfo } {
+  const password = Number(hit?.id) || fallbackPw;
+  const konamiId = Number(hit?.cid) || password;
+  const zhName =
+    hit?.md_name ||
+    hit?.sc_name ||
+    hit?.cn_name ||
+    hit?.jp_name ||
+    hit?.en_name ||
+    String(password || konamiId || 'Unknown');
+
+  const type = Number(hit?.data?.type ?? 0);
+  const raceMask = Number(hit?.data?.race ?? 0);
+  const attrMask = Number(hit?.data?.attribute ?? 0);
+  const isMonster = (type & 0x1) !== 0;
+  const cardType = isMonster ? 'Monster' : (type & 0x2) ? 'Spell' : 'Trap';
+
+  const rawLevel = Number(hit?.data?.level ?? 0);
+  const lowLevel = rawLevel & 0xff;
+  const isXyz = isMonster && (type & 0x800000) !== 0;
+  const isLink = isMonster && (type & 0x4000000) !== 0;
+  const isPendulum = isMonster && (type & 0x1000000) !== 0;
+
+  let level: number | undefined;
+  let rank: number | undefined;
+  let def: number | undefined;
+  let linkArrows: string[] | undefined;
+  let pendulumScale: number | undefined;
+
+  if (isMonster) {
+    if (isLink) {
+      const markerMask = Number(hit?.data?.def ?? 0);
+      const arrows = YGO_LINK_MARKER_MAP.filter(([bit]) => (markerMask & bit) !== 0).map(([, name]) => name);
+      linkArrows = arrows.length > 0 ? arrows : lowLevel > 0 ? Array(lowLevel).fill('Bottom') : undefined;
+    } else if (isXyz) {
+      rank = lowLevel > 0 ? lowLevel : undefined;
+      def = hit?.data?.def;
+    } else {
+      level = lowLevel > 0 ? lowLevel : undefined;
+      def = hit?.data?.def;
+    }
+    if (isPendulum) {
+      const scaleLeft = (rawLevel >>> 24) & 0xff;
+      const scaleRight = (rawLevel >>> 16) & 0xff;
+      pendulumScale = scaleLeft || scaleRight || 0;
+    }
+  }
+
+  const attrEntry = isMonster ? YGO_ATTR_MAP.find(([bit]) => (attrMask & bit) !== 0) : undefined;
   const cardInfo: CardInfo = {
     password,
     card_type: cardType,
-    monster_type_line: buildMonsterTypeLineFromYgoType(type),
-    atk: hit.data?.atk,
-    def: hit.data?.def,
-    level: hit.data?.level,
-    name: { zh: zhName, ja: hit.jp_name, en: hit.en_name },
-    text: { zh: hit.text?.desc },
+    monster_type_line: buildTypeLineFromYgoTypeAndRace(type, raceMask),
+    attribute: attrEntry?.[1],
+    atk: isMonster ? hit?.data?.atk : undefined,
+    def,
+    level,
+    rank,
+    link_arrows: linkArrows,
+    pendulum_scale: pendulumScale,
+    name: { zh: zhName, ja: hit?.jp_name, en: hit?.en_name },
+    text: { zh: hit?.text?.desc },
+    pendulum_effect: hit?.text?.pdesc ? { zh: hit.text.pdesc } : undefined,
   };
   return { name: zhName, konamiId, password, cardInfo };
+}
+
+function buildTypeLineFromYgoTypeAndRace(type: number, raceMask: number): string | undefined {
+  return buildTypeLineFromYgoBitmask(type, raceMask);
 }
 
 async function resolveMissingPasswordViaYgocdb(pw: string): Promise<any | null> {

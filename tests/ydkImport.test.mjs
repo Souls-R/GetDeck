@@ -43,6 +43,8 @@ const {
     fetchCardInfoByCids,
     globalCardInfoCache,
     getDeckCounts,
+    getCardBadges,
+    buildCardInfoFromYgocdb,
     resetCardInfoMemoryCacheForTests,
 } = await import(cardApiDataUrl);
 
@@ -436,4 +438,43 @@ test('evaluateDeckDiagnostics flags box/zone outliers, unpacked MD banlist viola
     assert.equal(noisyRes.cardSeverity.get(11), 'high');
     assert.equal(noisyRes.cardSeverity.get(12), 'medium');
     assert.equal(noisyRes.cardSeverity.get(noisyCards.length - 1), 'high');
+});
+
+test('buildCardInfoFromYgocdb decodes Pendulum scales, Link arrows, and Xyz ranks without corrupted level/def badges', () => {
+    // 1. Odd-Eyes Pendulum Dragon: raw level = 67371015 (0x04040007 -> scale 4, level 7)
+    const oddEyes = buildCardInfoFromYgocdb({
+        cid: 11213,
+        id: 16178681,
+        md_name: '异色眼灵摆龙',
+        data: { type: 0x1000021, atk: 2500, def: 2000, level: 67371015, race: 0x2000, attribute: 0x20 },
+        text: { pdesc: '灵摆效果文本', desc: '怪兽效果文本' },
+    });
+    assert.equal(oddEyes.cardInfo.level, 7);
+    assert.equal(oddEyes.cardInfo.pendulum_scale, 4);
+    assert.deepEqual(getCardBadges(oddEyes.cardInfo, 'zh'), ['怪兽/灵摆/效果', '龙/暗 ★7', '2500/2000']);
+
+    // 2. I:P Masquerena: Link-2, def=5 (Bottom-Left 0x1 | Bottom-Right 0x4 = 5) -> LINK-2 & 800 (no /5!)
+    const ip = buildCardInfoFromYgocdb({
+        cid: 14676,
+        id: 65741786,
+        md_name: 'I：P百变莱娜',
+        data: { type: 0x4000021, atk: 800, def: 5, level: 2, race: 0x1000000, attribute: 0x20 },
+        text: { desc: '连接效果' },
+    });
+    assert.equal(ip.cardInfo.level, undefined);
+    assert.equal(ip.cardInfo.def, undefined);
+    assert.deepEqual(ip.cardInfo.link_arrows, ['Bottom-Left', 'Bottom-Right']);
+    assert.deepEqual(getCardBadges(ip.cardInfo, 'zh'), ['怪兽/链接/效果', '电子界/暗 LINK-2', '800']);
+
+    // 3. Zeus: Xyz Rank 12 -> ☆12 instead of ★12
+    const zeus = buildCardInfoFromYgocdb({
+        cid: 15524,
+        id: 90448279,
+        md_name: '天霆号 阿宙斯',
+        data: { type: 0x800021, atk: 3000, def: 3000, level: 12, race: 0x20, attribute: 0x10 },
+        text: { desc: '超量效果' },
+    });
+    assert.equal(zeus.cardInfo.rank, 12);
+    assert.equal(zeus.cardInfo.level, undefined);
+    assert.deepEqual(getCardBadges(zeus.cardInfo, 'zh'), ['怪兽/超量/效果', '机械/光 ☆12', '3000/3000']);
 });

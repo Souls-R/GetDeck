@@ -195,7 +195,11 @@ export async function updateHistory(
     getRequest.onsuccess = () => {
       const history = getRequest.result;
       if (history) {
-        const updated = { ...history, ...updates };
+        const updated = {
+          ...history,
+          ...updates,
+          cardCount: updates.recognizedCards ? updates.recognizedCards.length : history.cardCount,
+        };
         const putRequest = store.put(updated);
         putRequest.onsuccess = () => resolve();
         putRequest.onerror = () => reject(putRequest.error);

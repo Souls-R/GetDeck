@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic';
 import { useRecognition } from '../hooks/useRecognition';
 import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
-import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword } from '../utils/cardApi';
+import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword, buildCardInfoFromYgocdb } from '../utils/cardApi';
 import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
@@ -186,6 +186,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
     const [showWelcome, setShowWelcome] = useState(false);
     const [showUpdateNotice, setShowUpdateNotice] = useState(false);
+    const [delayingUpdateNotice, setDelayingUpdateNotice] = useState(false);
     const [historyCount, setHistoryCount] = useState(0);
     const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
     const [isSampleSession, setIsSampleSession] = useState(false);
@@ -747,6 +748,29 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             // 只在有选中卡片且有识别结果时处理
             if (selectedCardIndex === -1 || recognizedCards.length === 0) return;
 
+            // 输入框聚焦或任意模态弹窗开启时不劫持方向键（避免搜索换卡时按方向键误切选中卡片）
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.tagName === 'SELECT' ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+            if (
+                showCropper ||
+                showShareModal ||
+                deckCodeModal.show ||
+                riskModal.open ||
+                showHistoryDrawer ||
+                showWelcome ||
+                showUpdateNotice
+            ) {
+                return;
+            }
+
             // 检查是否是方向键
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
 
@@ -851,14 +875,42 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isMobile, selectedCardIndex, recognizedCards, handleCardSelect]);
+    }, [
+        isMobile,
+        selectedCardIndex,
+        recognizedCards,
+        handleCardSelect,
+        showCropper,
+        showShareModal,
+        deckCodeModal.show,
+        riskModal.open,
+        showHistoryDrawer,
+        showWelcome,
+        showUpdateNotice,
+    ]);
+
+    const commitManualDeckChange = useCallback(
+        (nextCards: RecognizedCard[]) => {
+            setDeckCodeModal((prev) => (prev.code ? { ...prev, code: undefined } : prev));
+            if (currentHistoryId && !isSampleSession) {
+                void updateHistory(currentHistoryId, {
+                    recognizedCards: nextCards,
+                    deckCode: undefined,
+                }).catch(() => {});
+            }
+        },
+        [currentHistoryId, isSampleSession]
+    );
 
     const toggleCardMode = useCallback(() => {
         if (selectedCardIndex === -1) return;
         const newMode = !forcePendulumMode;
         setForcePendulumMode(newMode);
         updateArtworkPreview(selectedCardIndex, newMode);
-    }, [selectedCardIndex, forcePendulumMode, updateArtworkPreview]);
+        void reprocessCard(selectedCardIndex, newMode).then((nextCards) => {
+            if (nextCards) commitManualDeckChange(nextCards);
+        });
+    }, [selectedCardIndex, forcePendulumMode, updateArtworkPreview, reprocessCard, commitManualDeckChange]);
 
     const handleAltMatchSelect = useCallback((matchIndex: number) => {
         if (selectedCardIndex === -1) return;
@@ -867,8 +919,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         const isPendulum = newMatch.cardType === 'pendulum';
         setForcePendulumMode(isPendulum);
         updateArtworkPreview(selectedCardIndex, isPendulum);
-        handleSelectAltMatch(matchIndex);
-    }, [selectedCardIndex, recognizedCards, handleSelectAltMatch, updateArtworkPreview]);
+        const nextCards = handleSelectAltMatch(matchIndex);
+        if (nextCards) commitManualDeckChange(nextCards);
+    }, [selectedCardIndex, recognizedCards, handleSelectAltMatch, updateArtworkPreview, commitManualDeckChange]);
 
     const handleMoveCardBox = useCallback((direction: 'up' | 'down' | 'left' | 'right') => {
         if (selectedCardIndex === -1 || !recognizedCards[selectedCardIndex]) return;
@@ -918,58 +971,37 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             setSelectedCardArtwork(artworkCanvas.toDataURL());
         }
 
-        reprocessCard(selectedCardIndex, forcePendulumMode, newBox);
-    }, [selectedCardIndex, recognizedCards, updateCardBox, originalImage, forcePendulumMode, reprocessCard]);
+        void reprocessCard(selectedCardIndex, forcePendulumMode, newBox).then((nextCards) => {
+            if (nextCards) commitManualDeckChange(nextCards);
+        });
+    }, [selectedCardIndex, recognizedCards, updateCardBox, originalImage, forcePendulumMode, reprocessCard, commitManualDeckChange]);
 
     // Deck editing handlers
-    const buildMonsterTypeLine = (type: number): string | undefined => {
-        if (!(type & 0x1)) return undefined; // not a monster
-        const parts: string[] = [];
-        if (type & 0x40) parts.push('Fusion');
-        if (type & 0x2000) parts.push('Synchro');
-        if (type & 0x800000) parts.push('Xyz');
-        if (type & 0x4000000) parts.push('Link');
-        if (type & 0x200) parts.push('Ritual');
-        if (type & 0x1000000) parts.push('Pendulum');
-        if (type & 0x20) parts.push('Effect');
-        if (type & 0x10) parts.push('Normal');
-        return parts.join(' / ') || 'Effect';
-    };
-
-    const buildCardInfo = (searchResult: SearchResult) => {
-        const name = searchResult.cn_name || searchResult.sc_name;
-        const type = searchResult.data.type;
-        return {
-            password: searchResult.id,
-            card_type: (type & 0x1) ? 'Monster' : (type & 0x2) ? 'Spell' : 'Trap' as string,
-            monster_type_line: buildMonsterTypeLine(type),
-            name: { zh: name, ja: searchResult.jp_name, en: searchResult.en_name },
-            text: { zh: searchResult.text?.desc },
-            atk: searchResult.data.atk,
-            def: searchResult.data.def,
-            level: searchResult.data.level,
-        };
-    };
-
     const handleReplaceCard = useCallback((cardIndex: number, searchResult: SearchResult) => {
-        const newCards = [...recognizedCards];
-        const card = newCards[cardIndex];
-        if (!card) return;
-        const name = searchResult.cn_name || searchResult.sc_name;
-        card.matches = [{ id: searchResult.cid, name, distance: 0, cardType: 'standard', dbHash: '' }];
-        card.selectedMatchIndex = 0;
-        card.isEdited = true;
-        const info = buildCardInfo(searchResult) as any;
-        globalCardInfoCache[name] = info;
-        recognition.setRecognizedCards(newCards);
-        setSelectedCardInfo(info);
-    }, [recognizedCards, recognition, setSelectedCardInfo]);
+        if (!recognizedCards[cardIndex]) return;
+        const { name, konamiId, cardInfo } = buildCardInfoFromYgocdb(searchResult, searchResult.id);
+        globalCardInfoCache[name] = cardInfo;
+        const nextCards = recognizedCards.map((c, idx) =>
+            idx === cardIndex
+                ? {
+                      ...c,
+                      matches: [{ id: konamiId, name, distance: 0, cardType: 'standard' as const, dbHash: '' }],
+                      selectedMatchIndex: 0,
+                      isEdited: true,
+                  }
+                : c
+        );
+        recognition.setRecognizedCards(nextCards);
+        setSelectedCardInfo(cardInfo);
+        commitManualDeckChange(nextCards);
+    }, [recognizedCards, recognition, setSelectedCardInfo, commitManualDeckChange]);
 
     const handleDeleteCard = useCallback((cardIndex: number) => {
-        const newCards = recognizedCards.filter((_, i) => i !== cardIndex).map((c, i) => ({ ...c, index: i }));
-        recognition.setRecognizedCards(newCards);
+        const nextCards = recognizedCards.filter((_, i) => i !== cardIndex).map((c, i) => ({ ...c, index: i }));
+        recognition.setRecognizedCards(nextCards);
         setSelectedCardIndex(-1);
-    }, [recognizedCards, recognition, setSelectedCardIndex]);
+        commitManualDeckChange(nextCards);
+    }, [recognizedCards, recognition, setSelectedCardIndex, commitManualDeckChange]);
 
     const handleDuplicateCard = useCallback((cardIndex: number) => {
         const source = recognizedCards[cardIndex];
@@ -980,29 +1012,32 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             index: 0,
             isEdited: true,
         };
-        const newCards = [
+        const nextCards = [
             ...recognizedCards.slice(0, cardIndex + 1),
             copy,
             ...recognizedCards.slice(cardIndex + 1),
         ].map((c, i) => ({ ...c, index: i }));
-        recognition.setRecognizedCards(newCards);
+        recognition.setRecognizedCards(nextCards);
         setSelectedCardIndex(cardIndex + 1);
-    }, [recognizedCards, recognition, setSelectedCardIndex]);
+        commitManualDeckChange(nextCards);
+    }, [recognizedCards, recognition, setSelectedCardIndex, commitManualDeckChange]);
 
     const handleAddCard = useCallback((searchResult: SearchResult) => {
-        const name = searchResult.cn_name || searchResult.sc_name;
+        const { name, konamiId, cardInfo } = buildCardInfoFromYgocdb(searchResult, searchResult.id);
         const newCard: RecognizedCard = {
             box: { x1: 0, y1: 0, x2: 0, y2: 0, conf: 0 },
             index: recognizedCards.length,
-            matches: [{ id: searchResult.cid, name, distance: 0, cardType: 'standard', dbHash: '' }],
+            matches: [{ id: konamiId, name, distance: 0, cardType: 'standard', dbHash: '' }],
             selectedMatchIndex: 0,
             hashStandard: '',
             hashPendulum: '',
             isEdited: true,
         };
-        globalCardInfoCache[name] = buildCardInfo(searchResult) as any;
-        recognition.setRecognizedCards([...recognizedCards, newCard]);
-    }, [recognizedCards, recognition]);
+        globalCardInfoCache[name] = cardInfo;
+        const nextCards = [...recognizedCards, newCard];
+        recognition.setRecognizedCards(nextCards);
+        commitManualDeckChange(nextCards);
+    }, [recognizedCards, recognition, commitManualDeckChange]);
 
     const deckDiagnostics = useMemo(() => {
         if (processingStage !== 'done' || recognizedCards.length === 0) {
@@ -1718,11 +1753,20 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
             {/* 首次访问欢迎弹窗 */}
             {showWelcome && (
-                <WelcomeModal isOpen={showWelcome} onClose={() => setShowWelcome(false)} />
+                <WelcomeModal
+                    isOpen={showWelcome}
+                    onClose={() => {
+                        setShowWelcome(false);
+                        if (showUpdateNotice) {
+                            setDelayingUpdateNotice(true);
+                            setTimeout(() => setDelayingUpdateNotice(false), 180);
+                        }
+                    }}
+                />
             )}
 
-            {/* 老用户版本化更新通知弹窗（不占用快速开始） */}
-            {showUpdateNotice && !showWelcome && (
+            {/* 版本化更新通知弹窗（首次访问在关闭欢迎弹窗后平滑衔接弹出） */}
+            {showUpdateNotice && !showWelcome && !delayingUpdateNotice && (
                 <UpdateNoticeModal
                     isOpen={showUpdateNotice}
                     onClose={() => setShowUpdateNotice(false)}

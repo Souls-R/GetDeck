@@ -10,9 +10,9 @@ export default function Header({
     show = true,
     onQuickStart
 }: HeaderProps) {
-    if (!show) return null;
-
     const { t } = useTranslation();
+
+    if (!show) return null;
 
     return (
         <header className="h-14 flex items-center justify-between px-4 sm:px-6 bg-(--card-bg) border-b border-(--card-border) shrink-0 z-10">

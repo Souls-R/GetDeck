@@ -274,13 +274,37 @@ export async function loadCardDataRawText(options: LoadCardDataOptions = {}): Pr
 
         // 3. Full /card_data.json with visibility-aware retries, falling back to offline cache if unreachable.
         try {
-            const fullText = await fetchFullCardDataWithRetry(manifest.targetHash);
-            rawTextCache = fullText;
+            const rawFullText = await fetchFullCardDataWithRetry(manifest.targetHash);
+            let normalizedText = rawFullText;
+            if (!(await matchesSha256(rawFullText, manifest.targetSha256))) {
+                try {
+                    const parsed = JSON.parse(rawFullText) as CardHashRecord[];
+                    if (Array.isArray(parsed)) {
+                        const canon = parsed
+                            .map((c) => ({
+                                id: Number(c.id),
+                                name: String(c.name),
+                                phash: String(c.phash),
+                                card_type: String(c.card_type),
+                            }))
+                            .sort((a, b) => a.id - b.id);
+                        const candidate = JSON.stringify(canon);
+                        if (await matchesSha256(candidate, manifest.targetSha256)) {
+                            normalizedText = candidate;
+                        }
+                    }
+                } catch {
+                    // Keep rawFullText if non-standard test fixture
+                }
+            }
+            rawTextCache = normalizedText;
             rawTextCacheSha = manifest.targetSha256;
             entriesCache = null;
             entriesMapCache = null;
-            await saveVerifiedTargetToCache(cache, manifest.targetSha256, fullText);
-            return fullText;
+            if (await matchesSha256(normalizedText, manifest.targetSha256)) {
+                await saveVerifiedTargetToCache(cache, manifest.targetSha256, normalizedText);
+            }
+            return normalizedText;
         } catch (fullError) {
             const offlineText = await bestEffort(async () => {
                 const resp = await cache?.match(CARD_DATA_PATH);

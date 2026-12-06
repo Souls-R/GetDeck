@@ -119,8 +119,13 @@ function main() {
     }
 
     const baseEntries = JSON.parse(baseJson);
-    const rawTargetEntries = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
+    const rawTargetText = fs.readFileSync(targetPath, 'utf8');
+    const rawTargetEntries = JSON.parse(rawTargetText);
     const targetEntries = canonicalizeEntries(rawTargetEntries);
+    const canonicalTargetJson = JSON.stringify(targetEntries);
+    if (rawTargetText !== canonicalTargetJson) {
+        fs.writeFileSync(targetPath, canonicalTargetJson, 'utf8');
+    }
 
     const diff = computeCardDataDiff(baseEntries, targetEntries, meta);
     const reconstructed = applyCardDataDiff(baseEntries, diff);
