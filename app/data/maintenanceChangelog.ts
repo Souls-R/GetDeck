@@ -14,6 +14,27 @@ export interface MaintenanceEntry {
 
 export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
     {
+        id: '2026-12-06',
+        date: '2026.12.06',
+        items: [
+            {
+                zh: '重构底层生成链路并大幅扩容服务池，现在生成卡组码会很快了~',
+                ja: 'デッキコード生成基盤を刷新・大幅増強し、デッキコード生成がとても速くなりました~',
+                en: 'Revamped the underlying generation pipeline and expanded server capacity — generating deck codes is much faster now~',
+            },
+            {
+                zh: '优化国内访问体验，大幅提升了网站的加载速度，卡图等内容现在应该会很快加载了',
+                ja: 'サイトの読み込み速度を大幅に改善し、カード画像なども素早く表示されるようになりました',
+                en: 'Significantly boosted overall loading speed so card images and assets load much faster',
+            },
+            {
+                zh: '首页新增「试试示例截图」快速体验，重新整理了卡片数据库并直观显示「主卡组 · 额外卡组」张数统计',
+                ja: 'トップページに「サンプルを試す」を追加し、カードDBの再整理と「メイン・EXデッキ」枚数表示の改善を実施',
+                en: 'Added "Try a sample screenshot" on the homepage, reorganized the card database, and displayed Main / Extra Deck counts',
+            },
+        ],
+    },
+    {
         id: '2026-12-05',
         date: '2026.12.05',
         items: [

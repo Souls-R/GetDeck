@@ -19,6 +19,13 @@ import Header from './ui/Header';
 import UploadArea from './ui/UploadArea';
 import { useTranslation } from '@/app/i18n';
 
+import WelcomeModal from './ui/WelcomeModal';
+import {
+    WELCOME_STORAGE_KEY,
+    UPDATE_NOTICE_STORAGE_KEY,
+    CURRENT_UPDATE_NOTICE_VERSION,
+} from './ui/UpdateNoticeModal';
+
 const CardCanvas = dynamic(() => import('./ui/CardCanvas'), { ssr: false });
 const Sidebar = dynamic(() => import('./ui/Sidebar'), { ssr: false });
 const Magnifier = dynamic(() => import('./ui/Magnifier'), { ssr: false });
@@ -26,7 +33,7 @@ const FloatingToolbar = dynamic(() => import('./ui/FloatingToolbar'), { ssr: fal
 const MobileCardDrawer = dynamic(() => import('./ui/MobileCardDrawer'), { ssr: false });
 const HistoryDrawer = dynamic(() => import('./ui/HistoryDrawer'), { ssr: false });
 const YdkCanvas = dynamic(() => import('./ui/YdkCanvas'), { ssr: false });
-const WelcomeModal = dynamic(() => import('./ui/WelcomeModal'), { ssr: false });
+const UpdateNoticeModal = dynamic(() => import('./ui/UpdateNoticeModal'), { ssr: false });
 const CropperModal = dynamic(() => import('./ui/CropperModal'), {
     ssr: false,
     loading: () => (
@@ -130,8 +137,12 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
     useEffect(() => {
         setAppleTouch(isAppleTouchDevice());
-        if (!safeGetStorage('getdeck-welcome-shown-v3')) {
+        const forceNotice = new URLSearchParams(window.location.search).get('notice') === '1';
+        if (!safeGetStorage(WELCOME_STORAGE_KEY)) {
             setShowWelcome(true);
+        }
+        if (forceNotice || safeGetStorage(UPDATE_NOTICE_STORAGE_KEY) !== CURRENT_UPDATE_NOTICE_VERSION) {
+            setShowUpdateNotice(true);
         }
     }, []);
 
@@ -167,6 +178,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     // 历史记录与示例体验状态
     const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
     const [showWelcome, setShowWelcome] = useState(false);
+    const [showUpdateNotice, setShowUpdateNotice] = useState(false);
     const [historyCount, setHistoryCount] = useState(0);
     const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
     const [isSampleSession, setIsSampleSession] = useState(false);
@@ -1698,6 +1710,14 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             {/* 首次访问欢迎弹窗 */}
             {showWelcome && (
                 <WelcomeModal isOpen={showWelcome} onClose={() => setShowWelcome(false)} />
+            )}
+
+            {/* 老用户版本化更新通知弹窗（不占用快速开始） */}
+            {showUpdateNotice && !showWelcome && (
+                <UpdateNoticeModal
+                    isOpen={showUpdateNotice}
+                    onClose={() => setShowUpdateNotice(false)}
+                />
             )}
         </div>
     );
