@@ -103,9 +103,21 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
     const [activeTab, setActiveTab] = useState<'cards' | 'site'>('cards');
     const [recentUpdates, setRecentUpdates] = useState<ChangelogUpdateEntry[]>(() => initialUpdates?.slice(0, 5) ?? []);
     const [loading, setLoading] = useState(() => !initialUpdates);
-    const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+    const [expandedIndices, setExpandedIndices] = useState<Set<number>>(new Set());
     const [showAllCards, setShowAllCards] = useState<Set<number>>(new Set());
     const [, setCardsFetched] = useState(0);
+
+    const toggleExpanded = (index: number) => {
+        setExpandedIndices(prev => {
+            const next = new Set(prev);
+            if (next.has(index)) {
+                next.delete(index);
+            } else {
+                next.add(index);
+            }
+            return next;
+        });
+    };
 
     useEffect(() => {
         if (initialUpdates) return;
@@ -122,12 +134,17 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
 
     // 展开时批量获取卡片信息
     useEffect(() => {
-        if (activeTab !== 'cards' || expandedIndex === null || recentUpdates.length === 0) return;
-        const update = recentUpdates[expandedIndex];
-        if (!update) return;
-        const entries = [...update.added_cards, ...update.updated_cards].map(c => ({ id: c.id, name: c.name }));
+        if (activeTab !== 'cards' || expandedIndices.size === 0 || recentUpdates.length === 0) return;
+        const entries: { id: number; name: string }[] = [];
+        expandedIndices.forEach(idx => {
+            const update = recentUpdates[idx];
+            if (!update) return;
+            for (const c of update.added_cards) entries.push({ id: c.id, name: c.name });
+            for (const c of update.updated_cards) entries.push({ id: c.id, name: c.name });
+        });
+        if (entries.length === 0) return;
         fetchCardInfoBatch(entries).then(() => setCardsFetched(n => n + 1));
-    }, [activeTab, expandedIndex, recentUpdates]);
+    }, [activeTab, expandedIndices, recentUpdates]);
 
     // 根据 URL hash 切换标签并滚动到锚点
     useEffect(() => {
@@ -140,7 +157,7 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
                 }, 100);
             } else if (hash === '#changelog' || hash === '#changelog-cards') {
                 setActiveTab('cards');
-                setExpandedIndex(0);
+                setExpandedIndices(prev => new Set(prev).add(0));
                 setTimeout(() => {
                     document.getElementById('changelog')?.scrollIntoView({ behavior: 'smooth' });
                 }, 100);
@@ -248,7 +265,7 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
                             >
                                 {/* 更新头部 */}
                                 <button
-                                    onClick={() => setExpandedIndex(expandedIndex === index ? null : index)}
+                                    onClick={() => toggleExpanded(index)}
                                     className="w-full px-4 py-3 flex items-center justify-between bg-(--card-bg) hover:bg-(--background-secondary) transition-colors"
                                 >
                                     <div className="flex items-center gap-3 flex-wrap">
@@ -271,7 +288,7 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
                                             </span>
                                         )}
                                         <svg
-                                            className={`w-4 h-4 text-(--foreground-muted) transition-transform ${expandedIndex === index ? 'rotate-180' : ''}`}
+                                            className={`w-4 h-4 text-(--foreground-muted) transition-transform ${expandedIndices.has(index) ? 'rotate-180' : ''}`}
                                             fill="none"
                                             stroke="currentColor"
                                             viewBox="0 0 24 24"
@@ -282,7 +299,7 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
                                 </button>
 
                                 {/* 展开的卡片列表 */}
-                                {expandedIndex === index && (
+                                {expandedIndices.has(index) && (
                                     <div className="px-4 py-4 border-t border-(--card-border) bg-(--background-secondary)">
                                         {/* 新增卡片文字说明 */}
                                         {update.added_cards.length > 0 && (
