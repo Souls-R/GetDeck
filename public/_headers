@@ -1,0 +1,17 @@
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/ort-wasm-simd-threaded.1.23.2.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/ort-wasm-simd-threaded.wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/model-manifest.json
+  Cache-Control: public, max-age=60, must-revalidate
+
+/changelog.json
+  Cache-Control: public, max-age=60, must-revalidate
+
+/md_regulation.json
+  Cache-Control: public, max-age=60, must-revalidate

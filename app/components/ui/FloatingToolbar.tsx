@@ -220,8 +220,8 @@ export default function FloatingToolbar({
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
-                                                // 强制刷新页面并跳转到卡片数据更新锚点
-                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog-cards';
+                                                window.history.replaceState(null, '', '/#changelog-cards');
+                                                window.location.reload();
                                             }}
                                             className="text-[var(--primary)] hover:underline cursor-pointer"
                                         >
@@ -243,8 +243,8 @@ export default function FloatingToolbar({
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
-                                                // 强制刷新页面并跳转到卡片数据更新锚点
-                                                window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog-cards';
+                                                window.history.replaceState(null, '', '/#changelog-cards');
+                                                window.location.reload();
                                             }}
                                             className="text-[var(--primary)] hover:underline cursor-pointer"
                                         >

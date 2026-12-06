@@ -8,6 +8,7 @@
     "prebuild": "node scripts/generate-card-data-diff.mjs",
     "build": "next build",
     "start": "next start",
+    "test": "node --test tests/*.test.mjs",
     "lint": "eslint"
   },
   "dependencies": {

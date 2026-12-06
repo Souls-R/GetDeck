@@ -40,7 +40,8 @@ export default function Header({
                     href="/#changelog"
                     onClick={(e) => {
                         e.preventDefault();
-                        window.location.href = window.location.origin + '/?_t=' + Date.now() + '#changelog';
+                        window.history.replaceState(null, '', '/#changelog');
+                        window.location.reload();
                     }}
                     className="hidden sm:flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
                 >
