@@ -28,9 +28,9 @@ export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
                 en: 'Significantly boosted overall loading speed so card images and assets load much faster',
             },
             {
-                zh: '首页新增「试试示例截图」快速体验，重新整理了卡片数据库并直观显示「主卡组 · 额外卡组」张数统计',
-                ja: 'トップページに「サンプルを試す」を追加し、カードDBの再整理と「メイン・EXデッキ」枚数表示の改善を実施',
-                en: 'Added "Try a sample screenshot" on the homepage, reorganized the card database, and displayed Main / Extra Deck counts',
+                zh: '新增识别可能出错时的生成前提醒并跟进最新天梯禁限卡表，首页新增「试试示例截图」快速体验，重新整理了卡片数据库',
+                ja: '誤認識の可能性がある際の生成前アラートと最新ランク戦リミットレギュレーション対応を追加し、トップページの「サンプルを試す」追加・カードDBの再整理を実施',
+                en: 'Added pre-generation recognition alerts and synced with the latest Ranked banlist, plus "Try a sample screenshot" on the homepage and card database reorganization',
             },
         ],
     },
