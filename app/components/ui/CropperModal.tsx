@@ -5,11 +5,12 @@ import { useTranslation } from '@/app/i18n';
 
 interface CropperModalProps {
     imageSrc: string;
+    initialCropPercent?: { x: number; y: number; width: number; height: number } | null;
     onApply: (croppedAreaPixels: { x: number; y: number; width: number; height: number }) => void;
     onCancel: () => void;
 }
 
-export default function CropperModal({ imageSrc, onApply, onCancel }: CropperModalProps) {
+export default function CropperModal({ imageSrc, initialCropPercent, onApply, onCancel }: CropperModalProps) {
     const { t } = useTranslation();
     const [crop, setCrop] = useState<Crop>();
     const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
@@ -74,17 +75,32 @@ export default function CropperModal({ imageSrc, onApply, onCancel }: CropperMod
         const display = calculateDisplaySize(imgNaturalWidth, imgNaturalHeight, fitScale);
         setDisplaySize(display);
 
-        // 设置默认裁剪区域：12:14宽高比，居中
+        if (
+            initialCropPercent &&
+            initialCropPercent.width > 5 &&
+            initialCropPercent.height > 5
+        ) {
+            setCrop({
+                unit: '%',
+                x: initialCropPercent.x,
+                y: initialCropPercent.y,
+                width: initialCropPercent.width,
+                height: initialCropPercent.height,
+            });
+            return;
+        }
+
+        // 设置默认裁剪区域：宽屏优先靠右对齐 MD 卡组区，竖屏/常规居中
         const targetAspect = 12 / 14;
         const imgAspect = imgNaturalWidth / imgNaturalHeight;
 
         let cropWidth: number, cropHeight: number, cropX: number, cropY: number;
 
         if (imgAspect > targetAspect) {
-            cropHeight = 100;
-            cropWidth = (targetAspect / imgAspect) * 100;
-            cropX = (100 - cropWidth) / 2;
-            cropY = 0;
+            cropHeight = 96;
+            cropWidth = Math.min(100, (targetAspect / imgAspect) * 96);
+            cropX = imgAspect > 1.2 ? Math.max(0, 98.5 - cropWidth) : (100 - cropWidth) / 2;
+            cropY = 2;
         } else {
             cropWidth = 100;
             cropHeight = (imgAspect / targetAspect) * 100;
@@ -99,7 +115,7 @@ export default function CropperModal({ imageSrc, onApply, onCancel }: CropperMod
             width: cropWidth,
             height: cropHeight
         });
-    }, [calculateFitScale, calculateDisplaySize]);
+    }, [calculateFitScale, calculateDisplaySize, initialCropPercent]);
 
     // 更新显示尺寸当scale变化
     useEffect(() => {

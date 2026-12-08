@@ -792,3 +792,100 @@ test('Master Duel deterministic sort-order heuristic catches interior misrecogni
     const postRefineDiag = evaluateDeckDiagnostics(refinedRes.cards, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
     assert.equal(postRefineDiag.risks.length, 0);
 });
+
+test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto-view-crop handle widescreen, portrait black-bar, and pre-cropped screenshots cleanly', async () => {
+    const recSrc = await readFile(new URL('../app/utils/recognition.ts', import.meta.url), 'utf8');
+    const recJs = ts.transpileModule(recSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const {
+        locateFastPreRoiFromRgba,
+        stripGiantPreviewBoxes,
+        computeStage2ZoomRoi,
+        computeAutoViewCrop,
+    } = await import(`data:text/javascript;base64,${Buffer.from(recJs).toString('base64')}`);
+
+    // 1. Widescreen 16:9 (180x101 thumbnail -> 1920x1080) with monochrome left text panel (x=0..62) and colorful high-edge card grid (x=66..168)
+    const sw = 180;
+    const sh = 101;
+    const wideRgba = new Uint8Array(sw * sh * 4);
+    for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+            const p = (y * sw + x) * 4;
+            if (x >= 66 && x <= 168 && y >= 12 && y <= 94) {
+                // Simulated colorful 12-column card grid with alternating borders & high saturation
+                const isCardEdge = (x - 66) % 8 === 0 || (y - 12) % 12 === 0;
+                wideRgba[p] = isCardEdge ? 235 : 195;
+                wideRgba[p + 1] = isCardEdge ? 210 : 75;
+                wideRgba[p + 2] = isCardEdge ? 60 : 160;
+            } else {
+                // Dark monochrome left card-detail panel
+                const v = x < 60 && y > 40 && y % 5 === 0 ? 55 : 22;
+                wideRgba[p] = v;
+                wideRgba[p + 1] = v;
+                wideRgba[p + 2] = v + 4;
+            }
+            wideRgba[p + 3] = 255;
+        }
+    }
+    const wideRoi = locateFastPreRoiFromRgba(wideRgba, sw, sh, 1920, 1080);
+    assert.ok(wideRoi.x1 >= 500 && wideRoi.x1 <= 720, `expected wideRoi.x1 in [500,720], got ${wideRoi.x1}`);
+    assert.ok(wideRoi.x2 >= 1760, `expected wideRoi.x2 >= 1760, got ${wideRoi.x2}`);
+
+    // 2. Mobile portrait screenshot (82x180 thumbnail -> 1080x2340) with top/bottom black bars (y=0..56 and y=124..180)
+    const pw = 82;
+    const ph = 180;
+    const portRgba = new Uint8Array(pw * ph * 4);
+    for (let y = 0; y < ph; y++) {
+        for (let x = 0; x < pw; x++) {
+            const p = (y * pw + x) * 4;
+            if (y >= 57 && y <= 123) {
+                const edge = x % 7 === 0 || y % 10 === 0;
+                portRgba[p] = edge ? 220 : 80;
+                portRgba[p + 1] = edge ? 160 : 140;
+                portRgba[p + 2] = edge ? 50 : 210;
+            }
+            portRgba[p + 3] = 255;
+        }
+    }
+    const portRoi = locateFastPreRoiFromRgba(portRgba, pw, ph, 1080, 2340);
+    assert.ok(portRoi.y1 >= 680 && portRoi.y1 <= 760, `expected top black bar stripped, got y1=${portRoi.y1}`);
+    assert.ok(portRoi.y2 >= 1580 && portRoi.y2 <= 1660, `expected bottom black bar stripped, got y2=${portRoi.y2}`);
+
+    // 3. stripGiantPreviewBoxes removes 3x-area left preview card while keeping all 60+15 grid cards
+    const gridBoxes = [];
+    for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 10; c++) {
+            gridBoxes.push({
+                x1: 394 + c * 50,
+                y1: 118 + r * 82,
+                x2: 394 + c * 50 + 49,
+                y2: 118 + r * 82 + 73,
+                conf: 0.96,
+            });
+        }
+    }
+    const giantPreview = { x1: 43, y1: 104, x2: 139, y2: 231, conf: 0.72 };
+    const stripped = stripGiantPreviewBoxes([giantPreview, ...gridBoxes]);
+    assert.equal(stripped.length, 60);
+
+    // 4. computeAutoViewCrop trims dead left space on 1024x742, but returns null on already-cropped 560x600 image
+    const viewCrop = computeAutoViewCrop(gridBoxes, 1024, 742);
+    assert.ok(viewCrop && viewCrop.x1 >= 350 && viewCrop.x2 <= 930);
+    const tightBoxes = gridBoxes.map((b) => ({ ...b, x1: b.x1 - 370, x2: b.x2 - 370, y1: b.y1 - 80, y2: b.y2 - 80 }));
+    assert.equal(computeAutoViewCrop(tightBoxes, 560, 560), null, 'already-cropped deck must not re-crop');
+
+    // 5. computeStage2ZoomRoi returns null when strict === coarse on cropped region, and triggers when coarse finds 4+ extra low-conf cards in large frame
+    assert.equal(
+        computeStage2ZoomRoi(tightBoxes, tightBoxes, { x1: 0, y1: 0, x2: 560, y2: 560 }, 560, 560),
+        null
+    );
+    const zoomRoi = computeStage2ZoomRoi(
+        gridBoxes.slice(0, 40),
+        gridBoxes,
+        { x1: 0, y1: 0, x2: 1920, y2: 1080 },
+        1920,
+        1080
+    );
+    assert.ok(zoomRoi && zoomRoi.x1 >= 300, 'must trigger Stage-2 zoom ROI when coarse finds missed grid cards inside large frame');
+});

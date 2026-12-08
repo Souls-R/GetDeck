@@ -81,17 +81,6 @@ const isYdkText = (text: string): boolean => {
     return text.includes('#main') || text.includes('#extra');
 };
 
-// 检查图片是否需要裁剪
-const shouldAutoCrop = (img: HTMLImageElement, isMobile: boolean): boolean => {
-    const aspectRatio = img.width / img.height;
-    // 移动端：始终需要裁剪
-    // 电脑端：宽高比超过1.16时需要裁剪
-    if (isMobile) {
-        return true;
-    }
-    return aspectRatio > 1.16;
-};
-
 interface DeckRecognizerProps {
     initialChangelogUpdates?: ChangelogUpdateEntry[];
 }
@@ -112,6 +101,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         isDetailLoading,
         originalImage,
         modelDownloadProgress,
+        autoCropPercent,
         processImage,
         selectCard,
         reprocessCard,
@@ -452,20 +442,15 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         handleMouseLeave,
     } = canvasInteraction;
 
-    const continueWithUploadedImage = useCallback(async (img: HTMLImageElement, skipAutoCrop = false) => {
+    const continueWithUploadedImage = useCallback(async (img: HTMLImageElement) => {
         try {
             await waitForInit();
-            if (!skipAutoCrop && shouldAutoCrop(img, isMobile)) {
-                setShowCropper(true);
-            } else {
-                setOriginalImage(img);
-                processImageRef.current(img);
-            }
+            void processImageRef.current(img);
         } catch (error) {
             // initError state drives the recovery UI overlay (Retry / Choose Another Image) so we never show a blank screen.
             console.error('模型初始化失败:', error);
         }
-    }, [waitForInit, isMobile, setOriginalImage]);
+    }, [waitForInit]);
 
     const handleFile = useCallback(async (file: File) => {
         let img: HTMLImageElement;
@@ -481,6 +466,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         resetHoverLockState();
         resetState();
         clearInitError();
+        setOriginalImage(null);
+        setShowCropper(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
         setSourceType('image');
@@ -499,14 +486,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         }
 
         setUploadedImage(img);
-        if (shouldAutoCrop(img, isMobile)) {
-            // 裁剪不需要等模型就绪：同步打开裁剪器避免闪出过渡空帧，后台静默预热模型，确认/取消裁剪后再正式等待
-            setShowCropper(true);
-            void waitForInit({ silent: true }).catch(() => {});
-            return;
-        }
         await continueWithUploadedImage(img);
-    }, [resetHoverLockState, resetState, clearInitError, isMobile, waitForInit, continueWithUploadedImage, t]);
+    }, [resetHoverLockState, resetState, clearInitError, setOriginalImage, continueWithUploadedImage, t]);
 
     const handleTrySample = useCallback(async () => {
         if (isLoadingSample) return;
@@ -523,6 +504,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             resetHoverLockState();
             resetState();
             clearInitError();
+            setOriginalImage(null);
             setIsSampleSession(true);
             setSampleToastState('hidden');
             setShowCropper(false);
@@ -541,14 +523,14 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             }
 
             setUploadedImage(img);
-            await continueWithUploadedImage(img, true);
+            await continueWithUploadedImage(img);
         } catch (error) {
             console.error('示例截图加载失败:', error);
             setDeckCodeModal({ show: true, error: t('recognition.imageDecodeFailed') });
         } finally {
             setIsLoadingSample(false);
         }
-    }, [isLoadingSample, resetHoverLockState, resetState, clearInitError, continueWithUploadedImage, t]);
+    }, [isLoadingSample, resetHoverLockState, resetState, clearInitError, setOriginalImage, continueWithUploadedImage, t]);
 
     // 处理 YDK 导入
     const handleYdkImport = useCallback(async (ydkText: string) => {
@@ -1395,8 +1377,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 getCroppedImg(uploadedImage, croppedAreaPixels),
                 waitForInit(),
             ]);
+            artworkCacheRef.current.clear();
             setOriginalImage(croppedImage);
-            processImageRef.current(croppedImage);
+            void processImageRef.current(croppedImage, { isManualCrop: true });
         } catch (error: any) {
             console.error('裁剪或模型初始化失败:', error);
         }
@@ -1444,6 +1427,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 {showCropper && uploadedImage && (
                     <CropperModal
                         imageSrc={uploadedImage.src}
+                        initialCropPercent={autoCropPercent}
                         onApply={applyCrop}
                         onCancel={handleCropCancel}
                     />
@@ -1496,7 +1480,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                                         {t('recognition.backToUpload')}
                                     </button>
                                     <button
-                                        onClick={() => void continueWithUploadedImage(uploadedImage, isSampleSession)}
+                                        onClick={() => void continueWithUploadedImage(uploadedImage)}
                                         className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) text-white font-medium hover:bg-(--primary-hover) transition-colors cursor-pointer shadow-lg shadow-(--primary)/20"
                                     >
                                         {t('recognition.retryLoad')}

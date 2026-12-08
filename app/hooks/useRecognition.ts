@@ -4,14 +4,21 @@ import type * as ort from 'onnxruntime-web/wasm';
 import type { Database } from 'core-wasm';
 import { Box, RecognizedCard, CardInfo, Match } from '../types';
 import {
-    preprocessImage,
-    postprocessYOLO,
+    locateFastPreRoi,
+    preprocessImageRegion,
+    postprocessYOLORegion,
+    filterGridInliers,
+    stripGiantPreviewBoxes,
+    computeStage2ZoomRoi,
+    computeAutoViewCrop,
     sortBoxesByRow,
     ImageProcessor,
     STANDARD_CARD,
     PENDULUM_CARD,
     SAMPLE_OFFSETS,
-    EARLY_EXIT_DISTANCE
+    EARLY_EXIT_DISTANCE,
+    PENDULUM_SKIP_DISTANCE,
+    type ImageRect,
 } from '../utils/recognition';
 import { getCardImageUrl } from '../config';
 import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo, ensureCardInfoCacheHydrated } from '../utils/cardApi';
@@ -29,6 +36,36 @@ export interface ProcessingVisual {
     currentMatchName: string;
 }
 
+export interface AutoCropPercent {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface ProcessImageOptions {
+    isManualCrop?: boolean;
+}
+
+function canvasToImageAsync(canvas: HTMLCanvasElement): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(
+            (blob) => {
+                if (!blob) {
+                    reject(new Error('Failed to encode auto-cropped canvas'));
+                    return;
+                }
+                const nextImg = new Image();
+                nextImg.onload = () => resolve(nextImg);
+                nextImg.onerror = reject;
+                nextImg.src = URL.createObjectURL(blob);
+            },
+            'image/jpeg',
+            0.94
+        );
+    });
+}
+
 export interface UseRecognitionReturn {
     // 状态
     isInitializing: boolean;
@@ -43,13 +80,14 @@ export interface UseRecognitionReturn {
     isDetailLoading: boolean;
     originalImage: HTMLImageElement | null;
     modelDownloadProgress: number | null;
+    autoCropPercent: AutoCropPercent | null;
 
     // WASM相关
     session: ort.InferenceSession | null;
     wasmDb: Database | null;
 
     // 方法
-    processImage: (img: HTMLImageElement) => Promise<void>;
+    processImage: (img: HTMLImageElement, options?: ProcessImageOptions) => Promise<void>;
     selectCard: (index: number) => Promise<void>;
     reprocessCard: (index: number, forcePendulum?: boolean, boxOverride?: Box) => Promise<RecognizedCard[] | undefined>;
     handleSelectAltMatch: (matchIndex: number) => RecognizedCard[] | undefined;
@@ -131,6 +169,7 @@ export function useRecognition(): UseRecognitionReturn {
     const [selectedCardInfo, setSelectedCardInfo] = useState<CardInfo | null>(null);
     const [isDetailLoading, setIsDetailLoading] = useState(false);
     const [cardInfoVersion, setCardInfoVersion] = useState(0);
+    const [autoCropPercent, setAutoCropPercent] = useState<AutoCropPercent | null>(null);
 
     const latestRequestedNameRef = useRef<string | null>(null);
 
@@ -211,6 +250,7 @@ export function useRecognition(): UseRecognitionReturn {
         setRecognizedCards([]);
         setSelectedCardIndex(-1);
         setSelectedCardInfo(null);
+        setAutoCropPercent(null);
         setProcessingStage('idle');
         setProgress(0);
         setProcessingVisual(null);
@@ -250,31 +290,130 @@ export function useRecognition(): UseRecognitionReturn {
     }, []);
 
     // 处理图像管道
-    const processImage = useCallback(async (img: HTMLImageElement) => {
+    const processImage = useCallback(async (img: HTMLImageElement, options?: ProcessImageOptions) => {
         // 使用 ref 获取最新值，避免闭包陷阱
         const runtime = runtimeRef.current;
         if (!runtime) return;
         const { session: currentSession, database: currentWasmDb, getPhashRaw, createFloat32Tensor } = runtime;
+        const isManualCrop = options?.isManualCrop === true;
+
+        const runYoloOnRegion = async (region: ImageRect) => {
+            const prep = preprocessImageRegion(img, region);
+            const tensor = createFloat32Tensor(prep.float32Data, prep.dims);
+            const results = await currentSession.run({ images: tensor });
+            const output = results[Object.keys(results)[0]];
+            return postprocessYOLORegion(
+                output,
+                prep.scale,
+                prep.padX,
+                prep.padY,
+                img.width,
+                img.height,
+                { x1: prep.region.x1, y1: prep.region.y1 }
+            );
+        };
 
         try {
             setProcessingStage('detecting');
             setStatusText(t('recognition.detectingCards'));
             await new Promise(resolve => requestAnimationFrame(resolve));
 
-            const { float32Data, dims, scale, padX, padY } = preprocessImage(img);
-            const tensor = createFloat32Tensor(float32Data, dims);
-            const feeds = { images: tensor };
-            const results = await currentSession.run(feeds);
-            const output = results[Object.keys(results)[0]];
-            const boxes = postprocessYOLO(output, scale, padX, padY, img.width, img.height);
+            const fullRegion: ImageRect = { x1: 0, y1: 0, x2: img.width, y2: img.height };
+            const preRoi = isManualCrop ? fullRegion : locateFastPreRoi(img);
+            const preRoiAreaRatio =
+                ((preRoi.x2 - preRoi.x1) * (preRoi.y2 - preRoi.y1)) /
+                Math.max(1, img.width * img.height);
 
-            if (boxes.length === 0) {
+            let activeRegion = preRoi;
+            let pass1 = await runYoloOnRegion(activeRegion);
+
+            // 若快路径预裁窗口在极端异形排版上检出过少 (< 12 张)，自动回退全图推理兜底
+            if (!isManualCrop && preRoiAreaRatio < 0.85 && pass1.strictBoxes.length < 12) {
+                const fullPass = await runYoloOnRegion(fullRegion);
+                if (
+                    filterGridInliers(fullPass.coarseBoxes).length >
+                    filterGridInliers(pass1.coarseBoxes).length
+                ) {
+                    activeRegion = fullRegion;
+                    pass1 = fullPass;
+                }
+            }
+
+            let detectedBoxes = pass1.strictBoxes;
+
+            // 二阶段自适应放大兜底（仅当首遍粗检发现额外低置信度网格卡或超大多屏小卡组时才触发，99% 场景零额外推理）
+            const stage2Roi = computeStage2ZoomRoi(
+                pass1.strictBoxes,
+                pass1.coarseBoxes,
+                activeRegion,
+                img.width,
+                img.height
+            );
+            if (stage2Roi) {
+                const pass2 = await runYoloOnRegion(stage2Roi);
+                if (
+                    filterGridInliers(pass2.strictBoxes).length >=
+                    filterGridInliers(detectedBoxes).length
+                ) {
+                    detectedBoxes = pass2.strictBoxes;
+                }
+            }
+
+            if (!isManualCrop) {
+                detectedBoxes = stripGiantPreviewBoxes(detectedBoxes);
+            }
+
+            if (detectedBoxes.length === 0) {
+                setOriginalImage(img);
                 setStatusText(t('recognition.noCardsDetected'));
                 setProcessingStage('done');
                 return;
             }
 
-            const sortedBoxes = sortBoxesByRow(boxes);
+            let sortedBoxes = sortBoxesByRow(detectedBoxes);
+
+            // 自动聚焦画布视口（无损裁掉左侧卡片详情栏与周围大片黑边，与 WASM pHash 并行编码图片，零主线程阻塞）
+            const viewCrop = isManualCrop
+                ? null
+                : computeAutoViewCrop(sortedBoxes, img.width, img.height);
+
+            if (!isManualCrop) {
+                if (viewCrop) {
+                    setAutoCropPercent({
+                        x: (viewCrop.x1 / img.width) * 100,
+                        y: (viewCrop.y1 / img.height) * 100,
+                        width: ((viewCrop.x2 - viewCrop.x1) / img.width) * 100,
+                        height: ((viewCrop.y2 - viewCrop.y1) / img.height) * 100,
+                    });
+                } else {
+                    setAutoCropPercent(null);
+                }
+            }
+
+            const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+            let pendingFocusedImagePromise: Promise<HTMLImageElement> | null = null;
+
+            if (viewCrop) {
+                const vw = Math.max(1, viewCrop.x2 - viewCrop.x1);
+                const vh = Math.max(1, viewCrop.y2 - viewCrop.y1);
+                ctx.canvas.width = vw;
+                ctx.canvas.height = vh;
+                ctx.drawImage(img, viewCrop.x1, viewCrop.y1, vw, vh, 0, 0, vw, vh);
+                sortedBoxes = sortedBoxes.map((b) => ({
+                    ...b,
+                    x1: Math.max(0, Math.min(vw, b.x1 - viewCrop.x1)),
+                    y1: Math.max(0, Math.min(vh, b.y1 - viewCrop.y1)),
+                    x2: Math.max(0, Math.min(vw, b.x2 - viewCrop.x1)),
+                    y2: Math.max(0, Math.min(vh, b.y2 - viewCrop.y1)),
+                }));
+                pendingFocusedImagePromise = canvasToImageAsync(ctx.canvas).catch(() => img);
+            } else {
+                ctx.canvas.width = img.width;
+                ctx.canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                setOriginalImage(img);
+            }
+
             const initialCards: RecognizedCard[] = sortedBoxes.map((box, i) => ({
                 box,
                 index: i,
@@ -283,18 +422,14 @@ export function useRecognition(): UseRecognitionReturn {
                 hashStandard: '',
                 hashPendulum: ''
             }));
-            setRecognizedCards(initialCards);
+            if (!pendingFocusedImagePromise) {
+                setRecognizedCards(initialCards);
+            }
 
             setProcessingStage('identifying');
             setStatusText(t('recognition.identifyingCards'));
 
-            const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-            ctx.canvas.width = img.width;
-            ctx.canvas.height = img.height;
-            ctx.drawImage(img, 0, 0);
-
             const finalResults: RecognizedCard[] = [...initialCards];
-            const BATCH_SIZE = 10;
 
             const imageProcessor = new ImageProcessor(128);
 
@@ -303,7 +438,6 @@ export function useRecognition(): UseRecognitionReturn {
                 // 多采样识别：在中心点及周围偏移点进行采样，取最佳匹配
                 let bestMatchResult = { distance: Infinity, matches: [] as Match[], hashStandard: '', hashPendulum: '' };
 
-                const startTime = performance.now();
                 let sampleCount = 0;
 
                 for (const offset of SAMPLE_OFFSETS) {
@@ -316,21 +450,24 @@ export function useRecognition(): UseRecognitionReturn {
                         y2: box.y2 + offset.dy
                     };
 
-                    // 使用优化的处理器直接获取处理后的数据
                     const dataStandard = imageProcessor.process(ctx, sampleBox, STANDARD_CARD);
-                    const dataPendulum = imageProcessor.process(ctx, sampleBox, PENDULUM_CARD);
-
-                    // ImageProcessor 固定输出 128x128
                     const hashStandard = getPhashRaw(dataStandard, 128, 128);
-                    const hashPendulum = getPhashRaw(dataPendulum, 128, 128);
-
                     const matchesStandard = currentWasmDb.find_best_match(hashStandard, 'standard');
-                    const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
-                    const allMatches = [...matchesStandard, ...matchesPendulum].sort(
-                        (a: any, b: any) => a.distance - b.distance
-                    );
 
-                    const bestDist = allMatches[0]?.distance || Infinity;
+                    let hashPendulum = '';
+                    let allMatches: any[];
+                    if ((matchesStandard[0]?.distance ?? Infinity) <= PENDULUM_SKIP_DISTANCE) {
+                        allMatches = Array.from(matchesStandard);
+                    } else {
+                        const dataPendulum = imageProcessor.process(ctx, sampleBox, PENDULUM_CARD);
+                        hashPendulum = getPhashRaw(dataPendulum, 128, 128);
+                        const matchesPendulum = currentWasmDb.find_best_match(hashPendulum, 'pendulum');
+                        allMatches = [...matchesStandard, ...matchesPendulum].sort(
+                            (a: any, b: any) => a.distance - b.distance
+                        );
+                    }
+
+                    const bestDist = allMatches[0]?.distance ?? Infinity;
 
                     // 如果找到更好的匹配（距离更小），更新最佳结果
                     if (bestDist < bestMatchResult.distance) {
@@ -349,26 +486,23 @@ export function useRecognition(): UseRecognitionReturn {
                     }
 
                     // 性能优化：如果首个采样点（中心点）的匹配距离小于阈值，则直接采纳，跳过后续采样
-                    // 这样对于清晰的图片，性能消耗与修改前基本一致
                     if (sampleCount === 1 && bestDist < EARLY_EXIT_DISTANCE) {
                         break;
                     }
                 }
 
-                // console.log(`[Card ${i}] Processed with ${sampleCount} samples, best distance: ${bestMatchResult.distance}. Time: ${(performance.now() - startTime).toFixed(1)}ms`);
-
-                const matches = bestMatchResult.matches;
-                const hashStandard = bestMatchResult.hashStandard;
-                const hashPendulum = bestMatchResult.hashPendulum;
-
                 finalResults[i] = {
                     ...finalResults[i],
-                    matches,
-                    hashStandard,
-                    hashPendulum
+                    matches: bestMatchResult.matches,
+                    hashStandard: bestMatchResult.hashStandard,
+                    hashPendulum: bestMatchResult.hashPendulum
                 };
             }
 
+            if (pendingFocusedImagePromise) {
+                const focusedImg = await pendingFocusedImagePromise;
+                setOriginalImage(focusedImg);
+            }
             setRecognizedCards(finalResults);
             setProgress(100);
             setProcessingStage('done');
@@ -587,6 +721,7 @@ export function useRecognition(): UseRecognitionReturn {
         isDetailLoading,
         originalImage,
         modelDownloadProgress,
+        autoCropPercent,
         session,
         wasmDb,
         processImage,
