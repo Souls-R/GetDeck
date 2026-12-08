@@ -245,9 +245,64 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
             'https://img.get-deck.com/zh/89631139',
         );
 
-        // 3. fetchApi tries eo-api.get-deck.com first in China, falls back on 5xx/network error, and opens 60s circuit breaker
+        // 3a. China client races cf vs eo on initial /stats: faster cf wins, aborts slow eo leg immediately, and locks cf for subsequent calls (including POST /v2/deck-code)
         configMod.resetApiCircuitForTests();
         const hitUrls = [];
+        let eoAborted = false;
+        globalThis.fetch = async (url, init) => {
+            hitUrls.push(url);
+            if (url.startsWith('https://eo-api.get-deck.com')) {
+                await new Promise((resolve, reject) => {
+                    const t = setTimeout(resolve, 120);
+                    init?.signal?.addEventListener('abort', () => {
+                        clearTimeout(t);
+                        eoAborted = true;
+                        reject(new Error('Aborted'));
+                    }, { once: true });
+                });
+                return Response.json({ deckCount: 111 });
+            }
+            await new Promise((r) => setTimeout(r, 10));
+            return Response.json({ deckCount: 222 });
+        };
+
+        const fastWin = await configMod.fetchApi('/stats');
+        assert.equal((await fastWin.json()).deckCount, 222);
+        assert.equal(eoAborted, true, 'slower losing leg must be aborted immediately once faster channel wins');
+
+        // Subsequent read AND write requests go single-path straight to locked winner (api.get-deck.com)
+        hitUrls.length = 0;
+        const lockedRead = await configMod.fetchApi('/cards/query', { method: 'POST', body: '{"ids":[4007]}' });
+        assert.equal(lockedRead.status, 200);
+        const lockedWrite = await configMod.fetchApi(configMod.DECK_CODE_API_PATH, { method: 'POST', body: '{}' });
+        assert.equal(lockedWrite.status, 200);
+        assert.deepEqual(hitUrls, [
+            'https://api.get-deck.com/cards/query',
+            'https://api.get-deck.com/v2/deck-code',
+        ]);
+
+        // 3b. Bidirectional failover: if locked winner (cf) drops mid-session (e.g. VPN turned off / network reset), automatically fails over to eo-api and flips winner to eo
+        hitUrls.length = 0;
+        globalThis.fetch = async (url) => {
+            hitUrls.push(url);
+            if (url.startsWith('https://api.get-deck.com')) {
+                throw new TypeError('Failed to fetch (CF blocked)');
+            }
+            return Response.json({ deckCount: 777 });
+        };
+        const failoverToEo = await configMod.fetchApi('/stats');
+        assert.equal((await failoverToEo.json()).deckCount, 777);
+        assert.deepEqual(hitUrls, ['https://api.get-deck.com/stats', 'https://eo-api.get-deck.com/stats']);
+
+        // Next call goes straight to eo-api without re-hitting blocked cf
+        hitUrls.length = 0;
+        const stickyEo = await configMod.fetchApi('/stats');
+        assert.equal((await stickyEo.json()).deckCount, 777);
+        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/stats']);
+
+        // 3c. Initial race where eo-api returns 502 gateway error -> cf wins seamlessly and opens 60s circuit on eo-api
+        configMod.resetApiCircuitForTests();
+        hitUrls.length = 0;
         globalThis.fetch = async (url) => {
             hitUrls.push(url);
             if (url.startsWith('https://eo-api.get-deck.com')) {
@@ -258,15 +313,15 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
 
         const r1 = await configMod.fetchApi('/stats');
         assert.equal((await r1.json()).deckCount, 12345);
-        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/stats', 'https://api.get-deck.com/stats']);
+        assert.equal(hitUrls.length, 2);
 
-        // Second call within 60s cooldown skips eo-api immediately (0 wasted RTT!)
+        // Second call within cooldown uses locked healthy cf only (0 wasted RTT!)
         hitUrls.length = 0;
         const r2 = await configMod.fetchApi('/stats');
         assert.equal((await r2.json()).deckCount, 12345);
         assert.deepEqual(hitUrls, ['https://api.get-deck.com/stats']);
 
-        // 4. Business JSON 503/500 from Worker (e.g. Konami outage / accounts cooling down) returns immediately without tripping EO circuit or double-POSTing
+        // 4. Cold non-probe request (POST /v2/deck-code or GET /v2/deck/:code) NEVER double-sends, and business JSON 503/500 returns immediately without tripping circuit or double-POSTing
         assert.equal(configMod.DECK_CODE_API_PATH, '/v2/deck-code');
         assert.equal(configMod.getDeckDetailApiPath('68wbn96'), '/v2/deck/68wbn96');
         configMod.resetApiCircuitForTests();
@@ -283,11 +338,11 @@ test('card image split & fetchApi EO->CF circuit breaker behave accurately for C
         assert.equal(r3.status, 503);
         assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/v2/deck-code']);
 
-        // Subsequent request still uses healthy eo-api (circuit remained closed)
+        // Subsequent non-probe request (/v2/deck/:code) also runs single-path because eo circuit remained closed
         hitUrls.length = 0;
-        const r4 = await configMod.fetchApi('/stats');
-        assert.equal((await r4.json()).deckCount, 999);
-        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/stats']);
+        const r4 = await configMod.fetchApi(configMod.getDeckDetailApiPath('68wbn96'));
+        assert.equal(r4.status, 200);
+        assert.deepEqual(hitUrls, ['https://eo-api.get-deck.com/v2/deck/68wbn96']);
     } finally {
         globalThis.window = origWin;
         if (origNav) Object.defineProperty(globalThis, 'navigator', origNav);

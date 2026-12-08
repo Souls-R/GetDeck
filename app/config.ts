@@ -32,39 +32,189 @@ export function isChinaNetworkClient(): boolean {
   return isLikelyChinaClient();
 }
 
-const EO_CIRCUIT_COOLDOWN_MS = 60_000;
-let eoCircuitOpenUntil = 0;
+const CHANNEL_CIRCUIT_COOLDOWN_MS = 60_000;
+const CHANNEL_STICKY_TTL_MS = 10 * 60_000;
+
+type ApiChannel = 'cf' | 'eo';
+
+let preferredChannel: ApiChannel | null = null;
+let preferredChannelUntil = 0;
+const channelCircuitOpenUntil: Record<ApiChannel, number> = {
+  cf: 0,
+  eo: 0,
+};
 
 export function resetApiCircuitForTests(): void {
-  eoCircuitOpenUntil = 0;
+  preferredChannel = null;
+  preferredChannelUntil = 0;
+  channelCircuitOpenUntil.cf = 0;
+  channelCircuitOpenUntil.eo = 0;
+}
+
+function getChannelBaseUrl(channel: ApiChannel): string {
+  return channel === 'eo' ? eoApiUrl : apiUrl;
+}
+
+function isHealthyApiResponse(resp: Response): boolean {
+  const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+  const isGatewayHtmlError = !resp.ok && contentType.includes('text/html');
+  const isUpstreamAppJsonError =
+    (resp.status === 500 || resp.status === 503) && contentType.includes('application/json');
+  return (resp.status < 500 || isUpstreamAppJsonError) && resp.status !== 418 && !isGatewayHtmlError;
+}
+
+/**
+ * 仅对轻量、幂等且不触发 Konami 请求的只读接口允许首请求并发竞速探路；
+ * 生成卡组码（POST /v2/deck-code）与实时查卡组码（GET /v2/deck/:code）绝不并发双发。
+ */
+function isRaceSafeProbeRequest(normalizedPath: string, init?: RequestInit): boolean {
+  const method = (init?.method || 'GET').toUpperCase();
+  if (normalizedPath === '/stats' && method === 'GET') return true;
+  if (normalizedPath.startsWith('/cards/query') && (method === 'GET' || method === 'POST')) return true;
+  return false;
+}
+
+function createLinkedAbortController(parentSignal?: AbortSignal | null): {
+  controller: AbortController;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  if (!parentSignal) {
+    return { controller, cleanup: () => {} };
+  }
+  if (parentSignal.aborted) {
+    controller.abort(parentSignal.reason);
+    return { controller, cleanup: () => {} };
+  }
+  const onParentAbort = () => controller.abort(parentSignal.reason);
+  parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  return {
+    controller,
+    cleanup: () => parentSignal.removeEventListener('abort', onParentAbort),
+  };
 }
 
 /**
  * 智能分流 API 请求：
- * - 国内客户端优先请求 eo-api.get-deck.com（EdgeOne 亚太边缘函数 -> CF Workers），异常/熔断自动无缝回退 api.get-deck.com
- * - 海外客户端直接请求 api.get-deck.com
+ * - 海外客户端：直接请求 api.get-deck.com
+ * - 国内客户端：
+ *   1. 首屏轻量请求（/stats 或 /cards/query）自动并发竞速 api.get-deck.com 与 eo-api.get-deck.com，
+ *      谁先健康返回就锁定为当前会话主通道（10 分钟有效）并立即取消慢侧请求；
+ *   2. 写接口 / Konami 查询接口始终单路发送（未测速前默认走 eo-api 防墙保底），绝不双发；
+ *   3. 任意已锁定主通道若后续出现网络阻断或网关 5xx/HTML 错误，自动开启 60s 熔断并无缝切换至备选通道重试。
  */
 export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const preferEo = isChinaNetworkClient() && Date.now() >= eoCircuitOpenUntil;
+  if (!isChinaNetworkClient()) {
+    return fetch(`${apiUrl}${normalizedPath}`, init);
+  }
 
-  if (preferEo) {
-    try {
-      const resp = await fetch(`${eoApiUrl}${normalizedPath}`, init);
-      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
-      const isGatewayHtmlError = !resp.ok && contentType.includes('text/html');
-      const isUpstreamAppJsonError =
-        (resp.status === 500 || resp.status === 503) && contentType.includes('application/json');
-      if ((resp.status < 500 || isUpstreamAppJsonError) && resp.status !== 418 && !isGatewayHtmlError) {
+  const now = Date.now();
+  const cfHealthy = now >= channelCircuitOpenUntil.cf;
+  const eoHealthy = now >= channelCircuitOpenUntil.eo;
+  const hasLockedWinner =
+    preferredChannel !== null &&
+    now < preferredChannelUntil &&
+    now >= channelCircuitOpenUntil[preferredChannel];
+
+  // 1. 尚未锁定最快通道、两端均未熔断且当前请求可安全竞速时：并发竞速选最快源
+  if (!hasLockedWinner && cfHealthy && eoHealthy && isRaceSafeProbeRequest(normalizedPath, init)) {
+    const cfLink = createLinkedAbortController(init?.signal);
+    const eoLink = createLinkedAbortController(init?.signal);
+    let lastBadResp: Response | null = null;
+
+    const runLeg = async (
+      channel: ApiChannel,
+      own: AbortController,
+      other: AbortController
+    ): Promise<Response> => {
+      try {
+        const resp = await fetch(`${getChannelBaseUrl(channel)}${normalizedPath}`, {
+          ...init,
+          signal: own.signal,
+        });
+        if (own.signal.aborted) {
+          throw new Error('Aborted after peer won race');
+        }
+        if (!isHealthyApiResponse(resp)) {
+          if (!own.signal.aborted) {
+            channelCircuitOpenUntil[channel] = Date.now() + CHANNEL_CIRCUIT_COOLDOWN_MS;
+          }
+          lastBadResp = resp;
+          throw new Error(`Unhealthy gateway response (${resp.status}) from ${channel}`);
+        }
+        preferredChannel = channel;
+        preferredChannelUntil = Date.now() + CHANNEL_STICKY_TTL_MS;
+        other.abort();
         return resp;
+      } catch (err) {
+        if (!own.signal.aborted && !(init?.signal?.aborted)) {
+          channelCircuitOpenUntil[channel] = Date.now() + CHANNEL_CIRCUIT_COOLDOWN_MS;
+        }
+        throw err;
       }
-      eoCircuitOpenUntil = Date.now() + EO_CIRCUIT_COOLDOWN_MS;
-    } catch {
-      eoCircuitOpenUntil = Date.now() + EO_CIRCUIT_COOLDOWN_MS;
+    };
+
+    try {
+      return await Promise.any([
+        runLeg('cf', cfLink.controller, eoLink.controller),
+        runLeg('eo', eoLink.controller, cfLink.controller),
+      ]);
+    } catch (err) {
+      if (init?.signal?.aborted) {
+        throw err;
+      }
+      if (lastBadResp) {
+        return lastBadResp;
+      }
+      throw err;
+    } finally {
+      cfLink.cleanup();
+      eoLink.cleanup();
     }
   }
 
-  return fetch(`${apiUrl}${normalizedPath}`, init);
+  // 2. 单路执行 + 双向故障转移（写操作、Konami 查询或已锁定最优通道后）
+  let primary: ApiChannel;
+  if (hasLockedWinner && preferredChannel) {
+    primary = preferredChannel;
+  } else if (eoHealthy && !cfHealthy) {
+    primary = 'eo';
+  } else if (cfHealthy && !eoHealthy) {
+    primary = 'cf';
+  } else {
+    // 尚未测速且当前请求不可并发双发（如直接打开 /deck/?code=... 或首次直接 POST /v2/deck-code）：优先走防墙通道 eo
+    primary = 'eo';
+  }
+  const backup: ApiChannel = primary === 'eo' ? 'cf' : 'eo';
+
+  try {
+    const resp = await fetch(`${getChannelBaseUrl(primary)}${normalizedPath}`, init);
+    if (isHealthyApiResponse(resp)) {
+      return resp;
+    }
+    channelCircuitOpenUntil[primary] = Date.now() + CHANNEL_CIRCUIT_COOLDOWN_MS;
+    if (preferredChannel === primary) {
+      preferredChannel = backup;
+      preferredChannelUntil = Date.now() + CHANNEL_STICKY_TTL_MS;
+    }
+  } catch (err) {
+    if (init?.signal?.aborted) {
+      throw err;
+    }
+    channelCircuitOpenUntil[primary] = Date.now() + CHANNEL_CIRCUIT_COOLDOWN_MS;
+    if (preferredChannel === primary) {
+      preferredChannel = backup;
+      preferredChannelUntil = Date.now() + CHANNEL_STICKY_TTL_MS;
+    }
+  }
+
+  const backupResp = await fetch(`${getChannelBaseUrl(backup)}${normalizedPath}`, init);
+  if (isHealthyApiResponse(backupResp)) {
+    preferredChannel = backup;
+    preferredChannelUntil = Date.now() + CHANNEL_STICKY_TTL_MS;
+  }
+  return backupResp;
 }
 
 // 卡图多语言 URL
