@@ -216,7 +216,7 @@ const en: Translations = {
     nonMdScreenshotDesc: 'Card ordering differs from Master Duel (e.g. YGOPro or external deck builder screenshot). Non-MD layouts are more prone to missed or misrecognized cards — please check carefully.',
     nonMdInstantTitle: 'Non-Master Duel Screenshot Detected',
     nonMdInstantBody: 'The card ordering differs from Master Duel’s in-game deck editor — it looks like you uploaded a screenshot from YGOPro or another external tool.',
-    nonMdInstantHint: 'GetDeck is trained on native Master Duel screenshots. External layouts (especially overlapping Extra Deck rows or custom card frames) are more prone to missed or misrecognized cards — please verify card counts and names carefully.',
+    nonMdInstantHint: 'GetDeck is designed and trained specifically for Master Duel in-game deck screenshots. Non-MD screenshots are more prone to recognition errors due to card frame styles, overlapping layouts, or alt-art differences, and cards not yet released in MD cannot be recognized. Please verify card counts and names carefully before generating a deck code.',
     spatialOutlierTitle: 'Suspicious box size or zone mismatch ({count}): {names}',
     spatialOutlierDesc: '',
     sortOutlierTitle: 'Out of Master Duel sort order ({count}): {names}',

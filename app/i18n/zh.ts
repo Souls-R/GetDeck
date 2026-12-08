@@ -214,7 +214,7 @@ const zh = {
     nonMdScreenshotDesc: '卡片排列顺序与 Master Duel 默认规则不同（如 YGOPro 等其他工具截图），跨平台截图更容易出现错识或漏检，生成前请仔细检查',
     nonMdInstantTitle: '检测到非 Master Duel 游戏截图',
     nonMdInstantBody: '卡片排列顺序与 Master Duel 游戏内构筑界面不同，猜测你可能上传了 YGOPro 等外部工具或自定义排版的卡组截图。',
-    nonMdInstantHint: '本工具专为 MD 原生界面训练，非原生截图更容易因卡框样式、重叠摆放（如单行额外卡组）或异画差异出现漏检与错识，请先仔细核对张数与卡名。',
+    nonMdInstantHint: '本工具专为 MD 游戏界面卡组截图设计并训练模型，非MD游戏截图更容易因卡框样式、重叠摆放或异画差异等原因出现识别错误，MD未上线的卡片也无法识别，生成卡组码时请仔细核对张数与卡名。',
     spatialOutlierTitle: '疑似区域错位或尺寸异常（{count} 张）：{names}',
     spatialOutlierDesc: '',
     sortOutlierTitle: '不符合 Master Duel 卡组排序规律（{count} 张）：{names}',

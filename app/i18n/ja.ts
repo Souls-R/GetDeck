@@ -216,7 +216,7 @@ const ja: Translations = {
     nonMdScreenshotDesc: 'カードの並び順が Master Duel 標準と異なります（YGOPro 等の外部ツール画像など）。誤認識や検出漏れが起きやすいため、生成前によくご確認ください',
     nonMdInstantTitle: 'Master Duel 以外の画像の可能性があります',
     nonMdInstantBody: 'カードの並び順が Master Duel のデッキ編集画面と異なるため、YGOPro 等の外部ツールや独自レイアウトの画像と推測されます。',
-    nonMdInstantHint: '本ツールは MD 純正画面向けに学習されているため、枠デザインの違いや重なった配置（1列表示のEXデッキ等）では検出漏れ・誤認識が起きやすくなります。枚数とカード名をよくご確認ください。',
+    nonMdInstantHint: '本ツールは MD ゲーム内のデッキ画面向けに設計・モデル学習されています。MD以外の画像ではカード枠デザイン・重なった配置・絵違い等の影響で誤認識が起きやすく、MD未実装のカードも認識できません。デッキコード生成前に枚数とカード名をよくご確認ください。',
     spatialOutlierTitle: '配置エリアまたは枠サイズの異常（{count} 枚）：{names}',
     spatialOutlierDesc: '',
     sortOutlierTitle: 'Master Duel の並び順と不一致（{count} 枚）：{names}',
