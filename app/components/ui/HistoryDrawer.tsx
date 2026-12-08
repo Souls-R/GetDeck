@@ -236,7 +236,7 @@ export default function HistoryDrawer({ isOpen, onClose, onLoadHistory, onHistor
                                     {/* 信息 */}
                                     <div className="p-2">
                                         <div className="flex items-center justify-between mb-1">
-                                            <span className="text-xs font-medium text-(--foreground)">
+                                            <span className="text-xs font-medium tabular-nums text-(--foreground)">
                                                 {t('history.cardCount', { count: history.cardCount })}
                                             </span>
                                             {history.deckCode && (
@@ -245,7 +245,7 @@ export default function HistoryDrawer({ isOpen, onClose, onLoadHistory, onHistor
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-[10px] text-(--foreground-muted)">
+                                        <p className="text-[10px] tabular-nums text-(--foreground-muted)">
                                             {formatTime(history.createdAt)}
                                         </p>
                                     </div>

@@ -174,7 +174,7 @@ export default function FloatingToolbar({
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                             </svg>
                             {cardCount > 0 && (
-                                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[var(--primary)] text-white text-[10px] font-bold flex items-center justify-center px-1">
+                                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[var(--primary)] text-white text-[10px] font-bold tabular-nums flex items-center justify-center px-1">
                                     {cardCount > 99 ? '99+' : cardCount}
                                 </span>
                             )}
@@ -215,18 +215,17 @@ export default function FloatingToolbar({
                                 <li>• {t('toolbar.tipMobileDeckList')}</li>
                                 {latestUpdate && (
                                     <li>
-                                        • <a
-                                            href="/#changelog-cards"
+                                        • <Link
+                                            href="/changelog"
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                e.preventDefault();
-                                                window.history.replaceState(null, '', '/#changelog-cards');
-                                                window.location.reload();
+                                                setShowAboutTip(false);
+                                                setIsPinned(false);
                                             }}
-                                            className="text-[var(--primary)] hover:underline cursor-pointer"
+                                            className="text-[var(--primary)] hover:underline tabular-nums cursor-pointer"
                                         >
                                             {latestUpdate.updated_count > 0 ? t('toolbar.cardDataUpdateWithUpdated', { added: latestUpdate.added_count, updated: latestUpdate.updated_count }) : t('toolbar.cardDataUpdate', { added: latestUpdate.added_count })}
-                                        </a>
+                                        </Link>
                                     </li>
                                 )}
                             </ul>
@@ -238,18 +237,17 @@ export default function FloatingToolbar({
                                 <li>• {t('toolbar.tipPCDeckList')}</li>
                                 {latestUpdate && (
                                     <li>
-                                        • <a
-                                            href="/#changelog-cards"
+                                        • <Link
+                                            href="/changelog"
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                e.preventDefault();
-                                                window.history.replaceState(null, '', '/#changelog-cards');
-                                                window.location.reload();
+                                                setShowAboutTip(false);
+                                                setIsPinned(false);
                                             }}
-                                            className="text-[var(--primary)] hover:underline cursor-pointer"
+                                            className="text-[var(--primary)] hover:underline tabular-nums cursor-pointer"
                                         >
                                             {latestUpdate.updated_count > 0 ? t('toolbar.cardDataUpdateWithUpdated', { added: latestUpdate.added_count, updated: latestUpdate.updated_count }) : t('toolbar.cardDataUpdate', { added: latestUpdate.added_count })}
-                                        </a>
+                                        </Link>
                                     </li>
                                 )}
                             </ul>

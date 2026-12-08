@@ -328,6 +328,27 @@ img {
   background-size: 24px 24px;
 }
 
+/* 画布工作台细腻微弱点阵底板（Figma / Linear 级低对比度空间感） */
+.bg-canvas-dots {
+  background-color: var(--background-secondary);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 9%, transparent) 0.85px,
+    transparent 0.85px
+  );
+  background-size: 20px 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .bg-canvas-dots {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--foreground) 10%, transparent) 0.85px,
+      transparent 0.85px
+    );
+  }
+}
+
 /* 网格装饰背景 */
 .bg-grid {
   background-image: linear-gradient(var(--card-border) 1px, transparent 1px),

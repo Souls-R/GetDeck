@@ -3,6 +3,8 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
+import LanguageSwitcher from '@/app/components/ui/LanguageSwitcher';
+import SiteFooter from '@/app/components/ui/SiteFooter';
 
 export default function AboutPage() {
     const { t } = useTranslation();
@@ -42,9 +44,9 @@ export default function AboutPage() {
     }, []);
 
     return (
-        <div className="min-h-screen bg-(--background)">
+        <div className="min-h-screen bg-(--background) flex flex-col">
             {/* 顶部导航 */}
-            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-sm border-b border-(--card-border)">
+            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
@@ -54,17 +56,20 @@ export default function AboutPage() {
                         </div>
                         <span className="font-semibold text-(--foreground)">GetDeck</span>
                     </Link>
-                    <Link
-                        href="/"
-                        className="text-sm text-(--foreground-muted) hover:text-(--primary) transition-colors"
-                    >
-                        {t('about.backHome')}
-                    </Link>
+                    <div className="flex items-center gap-3 sm:gap-4">
+                        <LanguageSwitcher />
+                        <Link
+                            href="/"
+                            className="text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                        >
+                            {t('about.backHome')}
+                        </Link>
+                    </div>
                 </div>
             </nav>
 
             {/* 主内容区 */}
-            <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+            <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
                 {/* 页面标题 */}
                 <div className="mb-12 sm:mb-16">
                     <h1 className="text-3xl sm:text-4xl font-bold text-neutral-700 dark:text-neutral-200 mb-4">
@@ -169,7 +174,7 @@ export default function AboutPage() {
                                 }
                             ].map((item, i) => (
                                 <div key={i} className="relative flex gap-4 sm:gap-6">
-                                    <div className="shrink-0 w-12 h-12 rounded-xl bg-(--primary) text-white flex items-center justify-center font-bold text-sm z-10">
+                                    <div className="shrink-0 w-12 h-12 rounded-xl bg-(--primary) text-white flex items-center justify-center font-bold tabular-nums text-sm z-10">
                                         {item.step}
                                     </div>
                                     <div className="flex-1 pb-6">
@@ -207,7 +212,7 @@ export default function AboutPage() {
                             { value: t('about.perfDbVal'), label: t('about.perfDb'), sub: t('about.perfDbSub') }
                         ].map((stat, i) => (
                             <div key={i} className="p-4 rounded-xl bg-(--background-secondary) border border-(--card-border) text-center">
-                                <div className="text-2xl sm:text-3xl font-bold text-(--primary) mb-1">{stat.value}</div>
+                                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-(--primary) mb-1">{stat.value}</div>
                                 <div className="text-sm font-medium text-(--foreground)">{stat.label}</div>
                                 <div className="text-xs text-(--foreground-subtle)">{stat.sub}</div>
                             </div>
@@ -380,20 +385,7 @@ export default function AboutPage() {
                 </section>
             </main>
 
-            {/* 页脚 */}
-            <footer className="py-8 px-4 sm:px-6 border-t border-(--card-border) bg-(--background-secondary)">
-                <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-(--foreground-muted)">
-                    <p>{t('upload.footerCopyright')}</p>
-                    <div className="flex flex-wrap items-center justify-center gap-6">
-                        <Link href="/" className="hover:text-(--primary) transition-colors">{t('common.home')}</Link>
-                        <Link href="/changelog" className="hover:text-(--primary) transition-colors">{t('header.changelog')}</Link>
-                        <a href="https://github.com/Souls-R/GetDeck" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">GitHub</a>
-                        <a href="https://github.com/Souls-R/GetDeck/issues" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">{t('common.feedback')}</a>
-                        <a href="https://github.com/Souls-R/GetDeck/wiki/GetDeck-API-%E6%96%87%E6%A1%A3" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">API</a>
-                        <a href="https://qm.qq.com/q/BMOI04uaNG" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">{t('common.joinGroup')}</a>
-                    </div>
-                </div>
-            </footer>
+            <SiteFooter currentPage="about" maxWidth="max-w-4xl" />
         </div>
     );
 }

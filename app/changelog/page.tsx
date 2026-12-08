@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
 import LanguageSwitcher from '@/app/components/ui/LanguageSwitcher';
 import MaintenanceTimeline from '@/app/components/ui/MaintenanceTimeline';
+import SiteFooter from '@/app/components/ui/SiteFooter';
 
 export default function ChangelogPage() {
     const { t } = useTranslation();
@@ -44,7 +45,7 @@ export default function ChangelogPage() {
     return (
         <div className="min-h-screen bg-(--background) flex flex-col">
             {/* 顶部导航 */}
-            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-sm border-b border-(--card-border)">
+            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
                 <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
@@ -54,7 +55,7 @@ export default function ChangelogPage() {
                         </div>
                         <span className="font-semibold text-(--foreground)">GetDeck</span>
                     </Link>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4">
                         <LanguageSwitcher />
                         <Link
                             href="/"
@@ -89,19 +90,7 @@ export default function ChangelogPage() {
                 </div>
             </main>
 
-            {/* 页脚 */}
-            <footer className="py-8 px-4 sm:px-6 border-t border-(--card-border)">
-                <div className="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-(--foreground-muted)">
-                    <p>{t('upload.footerCopyright')}</p>
-                    <div className="flex flex-wrap items-center justify-center gap-6">
-                        <Link href="/" className="hover:text-(--foreground) transition-colors">{t('common.home')}</Link>
-                        <Link href="/about" className="hover:text-(--foreground) transition-colors">{t('common.about')}</Link>
-                        <a href="https://github.com/Souls-R/GetDeck" target="_blank" rel="noopener noreferrer" className="hover:text-(--foreground) transition-colors">GitHub</a>
-                        <a href="https://github.com/Souls-R/GetDeck/issues" target="_blank" rel="noopener noreferrer" className="hover:text-(--foreground) transition-colors">{t('common.feedback')}</a>
-                        <a href="https://qm.qq.com/q/BMOI04uaNG" target="_blank" rel="noopener noreferrer" className="hover:text-(--foreground) transition-colors">{t('common.joinGroup')}</a>
-                    </div>
-                </div>
-            </footer>
+            <SiteFooter currentPage="changelog" maxWidth="max-w-3xl" />
         </div>
     );
 }

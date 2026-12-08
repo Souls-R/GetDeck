@@ -183,7 +183,7 @@ function CardInspector({
                 <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-(--primary)/10 text-(--primary) text-[11px] font-semibold">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-(--primary)/10 text-(--primary) text-[11px] font-semibold tabular-nums">
                                 {t('deck.inDeckCount', { count: copiesInDeck })}
                             </span>
                         </div>
@@ -608,7 +608,7 @@ function DeckContent() {
                         <span className={`w-2 h-2 rounded-full ${dotColor}`} />
                         <span className="text-xs font-semibold text-(--foreground)">{label}</span>
                     </div>
-                    <span className="text-xs font-mono text-(--foreground-muted)">
+                    <span className="text-xs font-mono tabular-nums text-(--foreground-muted)">
                         {totalCardsInCat}
                     </span>
                 </div>
@@ -652,7 +652,7 @@ function DeckContent() {
                                     {name}
                                 </span>
                                 <span
-                                    className={`px-1.5 py-0.5 rounded font-mono text-xs font-semibold shrink-0 ${
+                                    className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-xs font-semibold shrink-0 ${
                                         g.count > 1
                                             ? 'bg-(--primary)/12 text-(--primary)'
                                             : 'text-(--foreground-muted)'
@@ -688,11 +688,11 @@ function DeckContent() {
                         <h3 className="text-xs sm:text-sm font-semibold text-(--foreground)">
                             {title}
                         </h3>
-                        <span className="px-1.5 py-0.5 rounded-md bg-(--card-bg) border border-(--card-border) text-xs font-mono font-medium text-(--foreground-muted)">
+                        <span className="px-1.5 py-0.5 rounded-md bg-(--card-bg) border border-(--card-border) text-xs font-mono tabular-nums font-medium text-(--foreground-muted)">
                             {rawCids.length}
                         </span>
                         {subtitleBadge && (
-                            <span className="text-xs text-(--foreground-subtle) ml-1">
+                            <span className="text-xs tabular-nums text-(--foreground-subtle) ml-1">
                                 {subtitleBadge}
                             </span>
                         )}
@@ -751,7 +751,7 @@ function DeckContent() {
     return (
         <div className="h-dvh flex flex-col bg-(--background) overflow-hidden">
             {/* 顶栏：清晰操作收口，永不被详情面板遮挡 */}
-            <header className="h-14 border-b border-(--card-border) bg-(--card-bg) flex items-center justify-between px-3 sm:px-5 shrink-0 gap-2">
+            <header className="h-14 border-b border-(--card-border) bg-(--card-bg)/85 backdrop-blur-md flex items-center justify-between px-3 sm:px-5 shrink-0 gap-2 z-30">
                 <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
                     <Link
                         href="/"
@@ -774,7 +774,7 @@ function DeckContent() {
                                 type="button"
                                 onClick={handleCopyCode}
                                 title={t('deck.copyDeckCode')}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-mono font-semibold transition-colors cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
                                     copiedCode
                                         ? 'border-(--success)/40 bg-(--success)/10 text-(--success)'
                                         : 'border-(--card-border) bg-(--background-secondary) hover:border-(--primary)/50 text-(--foreground)'
@@ -961,10 +961,10 @@ function DeckContent() {
                 ) : (
                     <>
                         {/* 左侧主舞台：自然纵向滚动 + 三视图无缝切换 */}
-                        <main className="flex-1 flex flex-col overflow-hidden bg-(--background-secondary)">
+                        <main className="flex-1 flex flex-col overflow-hidden bg-canvas-dots">
                             {/* 次级控制栏：卡组构成拆解 + 视图模式切换器 */}
-                            <div className="px-3 sm:px-6 py-2.5 border-b border-(--card-border) bg-(--card-bg)/70 backdrop-blur-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
-                                <div className="flex items-center gap-2 text-xs text-(--foreground-muted)">
+                            <div className="px-3 sm:px-6 py-2.5 border-b border-(--card-border) bg-(--card-bg)/75 backdrop-blur-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
+                                <div className="flex items-center gap-2 text-xs tabular-nums text-(--foreground-muted)">
                                     <span className="font-medium text-(--foreground)">
                                         {sideDeck.length > 0
                                             ? t('deck.mainExtraSideSummary', {

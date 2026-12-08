@@ -164,7 +164,7 @@ export default function YdkCanvas({
     return (
         <div
             ref={cardGridRef}
-            className={`flex-1 overflow-auto p-4 bg-[var(--background-secondary)] ${!isMobile ? 'flex flex-col items-center' : ''}`}
+            className={`flex-1 overflow-auto p-4 bg-canvas-dots ${!isMobile ? 'flex flex-col items-center' : ''}`}
             onClick={(e) => {
                 // 点击空白区域返回列表
                 const target = e.target as HTMLElement;
@@ -180,7 +180,7 @@ export default function YdkCanvas({
                         <div className="flex items-center gap-2">
                             <div className="w-1 h-4 rounded-full bg-purple-500" />
                             <span className="text-xs font-medium text-[var(--foreground-muted)]">{t('deck.mainDeck')}</span>
-                            <span className="text-xs text-[var(--foreground-muted)]">{mainDeck.length}</span>
+                            <span className="text-xs font-mono tabular-nums text-[var(--foreground-muted)]">{mainDeck.length}</span>
                         </div>
                         <div
                             className="grid gap-0.5"
@@ -203,7 +203,7 @@ export default function YdkCanvas({
                         <div className="flex items-center gap-2">
                             <div className="w-1 h-4 rounded-full bg-[var(--primary)]" />
                             <span className="text-xs font-medium text-[var(--foreground-muted)]">{t('deck.extraDeck')}</span>
-                            <span className="text-xs text-[var(--foreground-muted)]">{extraDeck.length}</span>
+                            <span className="text-xs font-mono tabular-nums text-[var(--foreground-muted)]">{extraDeck.length}</span>
                         </div>
                         <div
                             className="grid gap-0.5"

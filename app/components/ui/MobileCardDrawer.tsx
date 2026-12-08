@@ -4,9 +4,19 @@ import { ProcessingStage } from '../../hooks/useRecognition';
 import MobileCardCarousel from './MobileCardCarousel';
 import HoloCard from './HoloCard';
 import { useTranslation } from '@/app/i18n';
-import { getCardBadges, getDeckCounts, globalCardInfoCache } from '../../utils/cardApi';
+import {
+    getCardBadges,
+    getDeckCounts,
+    globalCardInfoCache,
+    cidCardInfoCache,
+    isExtraDeck,
+} from '../../utils/cardApi';
 import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName';
-import { getCardImageUrl } from '../../config';
+import {
+    getCardImageUrl,
+    getCardThumbnailUrl,
+    resolveFallbackCardImageUrl,
+} from '../../config';
 import CardSearchPanel, { SearchResult } from './CardSearchPanel';
 import BottomDrawer from './BottomDrawer';
 import {
@@ -288,25 +298,48 @@ export default function MobileCardDrawer({
         }
     }, [isOpen, viewMode, scrollPosition]);
 
-    // 合并相同卡片
-    const cardGroups: { name: string; count: number; indices: number[]; cardType: string; isEdited: boolean }[] = [];
+    // 按主卡组与额外卡组分段合并相同卡片（对齐 PC 侧栏与 /deck 页）
+    type MobileCardGroup = {
+        key: string;
+        name: string;
+        baigeId?: number;
+        count: number;
+        indices: number[];
+        cardType: string;
+        isEdited: boolean;
+    };
+    const mainGroups: MobileCardGroup[] = [];
+    const extraGroups: MobileCardGroup[] = [];
+    let mainTotal = 0;
+    let extraTotal = 0;
+
     recognizedCards.forEach((card, index) => {
         const match = card.matches[card.selectedMatchIndex];
         if (!match) return;
-        const displayName = getLocalizedCardName(globalCardInfoCache[match.name], match.name, locale);
+        const info = globalCardInfoCache[match.name] || cidCardInfoCache[String(match.id)];
+        const displayName = getLocalizedCardName(info, match.name, locale);
+        const baigeId = info?.password && info.password > 0 ? info.password : undefined;
+        const inExtra = isExtraDeck(info);
+        const bucket = inExtra ? extraGroups : mainGroups;
 
-        const existing = cardGroups.find(g => g.name === displayName);
+        if (inExtra) extraTotal++;
+        else mainTotal++;
+
+        const existing = bucket.find((g) => g.key === match.name);
         if (existing) {
             existing.count++;
             existing.indices.push(index);
             if (card.isEdited) existing.isEdited = true;
+            if (!existing.baigeId && baigeId) existing.baigeId = baigeId;
         } else {
-            cardGroups.push({
+            bucket.push({
+                key: match.name,
                 name: displayName,
+                baigeId,
                 count: 1,
                 indices: [index],
                 cardType: match.cardType,
-                isEdited: !!card.isEdited
+                isEdited: !!card.isEdited,
             });
         }
     });
@@ -535,7 +568,7 @@ export default function MobileCardDrawer({
                                         <span className="text-sm text-[var(--foreground)] truncate flex-1 font-medium">
                                             {getLocalizedCardName(globalCardInfoCache[m.name], m.name, locale)}
                                         </span>
-                                        <span className="text-xs text-[var(--foreground-muted)] ml-3 font-mono bg-[var(--card-bg)] px-2 py-1 rounded">
+                                        <span className="text-xs text-[var(--foreground-muted)] ml-3 font-mono tabular-nums bg-[var(--card-bg)] px-2 py-1 rounded">
                                             {m.distance}
                                         </span>
                                     </div>
@@ -684,8 +717,8 @@ export default function MobileCardDrawer({
                         <div data-drawer-handle="true" className="p-4 border-b border-(--card-border) bg-gradient-card shrink-0">
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center shadow shrink-0">
-                                        <span className="text-lg font-bold text-white">{recognizedCards.length}</span>
+                                    <div className="w-10 h-10 rounded-xl bg-(--primary)/12 border border-(--primary)/20 flex items-center justify-center shrink-0">
+                                        <span className="text-base font-bold font-mono tabular-nums text-(--primary)">{recognizedCards.length}</span>
                                     </div>
                                     <div className="min-w-0">
                                         <h2 className="text-base font-bold text-foreground flex items-center gap-1">
@@ -694,7 +727,7 @@ export default function MobileCardDrawer({
                                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                             </button>
                                         </h2>
-                                        <p className={`text-xs text-(--foreground-muted) min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
+                                        <p className={`text-xs tabular-nums text-(--foreground-muted) min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
                                             {deckCounts ? t('sidebar.deckBreakdown', deckCounts) : '\u00A0'}
                                         </p>
                                     </div>
@@ -780,74 +813,100 @@ export default function MobileCardDrawer({
                             </div>
                         </div>
 
-                        {/* 卡片列表 */}
-                        <div ref={cardListScrollRef} onScroll={handleScroll} className="p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-1 overflow-y-auto overscroll-contain flex-1">
-                            {cardGroups.map((group, groupIndex) => {
-                                let groupSev: AnomalySeverity | undefined;
-                                let targetIdx = group.indices[0];
-                                for (const idx of group.indices) {
-                                    const sev = diagnostics?.cardSeverity.get(idx);
-                                    if (sev === 'high') {
-                                        groupSev = 'high';
-                                        targetIdx = idx;
-                                        break;
-                                    }
-                                    if (sev === 'medium' && !groupSev) {
-                                        groupSev = 'medium';
-                                        targetIdx = idx;
-                                    }
-                                }
-                                return (
-                                <button
-                                    key={groupIndex}
-                                    onClick={() => handleCardClickFromList(targetIdx)}
-                                    className={`w-full text-left px-3 py-2.5 rounded-lg bg-(--background-secondary) hover:bg-(--card-border) active:bg-(--card-border) border transition-all duration-150 group ${
-                                        groupSev === 'high'
-                                            ? 'border-red-500/35 bg-red-500/5'
-                                            : groupSev === 'medium'
-                                              ? 'border-amber-500/35 bg-amber-500/5'
-                                              : 'border-transparent hover:border-(--primary)/30'
-                                    } ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        {/* 数量 */}
-                                        <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-xs font-bold ${
-                                            group.count > 1
-                                                ? 'bg-(--primary) text-white'
-                                                : 'bg-(--card-bg) border border-(--card-border) text-(--foreground-muted)'
-                                        }`}>
-                                            {group.count}
+                        {/* 卡片列表：按主卡组与额外卡组清晰分段 */}
+                        <div ref={cardListScrollRef} onScroll={handleScroll} className="p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3 overflow-y-auto overscroll-contain flex-1">
+                            {[
+                                { label: t('deck.mainDeck'), dot: 'bg-amber-500', total: mainTotal, groups: mainGroups },
+                                { label: t('deck.extraDeck'), dot: 'bg-purple-500', total: extraTotal, groups: extraGroups },
+                            ].map(({ label, dot, total, groups }) =>
+                                groups.length === 0 ? null : (
+                                    <div key={label} className="rounded-xl border border-(--card-border) bg-(--card-bg) overflow-hidden">
+                                        <div className="px-3.5 py-2 border-b border-(--card-border) bg-(--background-secondary)/65 flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <span className={`w-2 h-2 rounded-full ${dot}`} />
+                                                <span className="text-xs font-semibold text-foreground">{label}</span>
+                                            </div>
+                                            <span className="text-xs font-mono tabular-nums text-(--foreground-muted)">{total}</span>
                                         </div>
-                                        {/* 卡名 */}
-                                        <span className="flex-1 text-sm text-foreground truncate">
-                                            {group.name}
-                                        </span>
-                                        {groupSev && (
-                                            <span
-                                                className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
-                                                    groupSev === 'high'
-                                                        ? 'bg-red-500/15 text-red-500'
-                                                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                                }`}
-                                            >
-                                                !
-                                            </span>
-                                        )}
-                                        {/* 类型标记 */}
-                                        {group.cardType === 'pendulum' && (
-                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-(--success)/15 text-(--success) font-medium">P</span>
-                                        )}
-                                        <svg className="w-3.5 h-3.5 text-(--foreground-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                        </svg>
+                                        <div className="divide-y divide-(--card-border)/60">
+                                            {groups.map((group) => {
+                                                let groupSev: AnomalySeverity | undefined;
+                                                let targetIdx = group.indices[0];
+                                                for (const idx of group.indices) {
+                                                    const sev = diagnostics?.cardSeverity.get(idx);
+                                                    if (sev === 'high') {
+                                                        groupSev = 'high';
+                                                        targetIdx = idx;
+                                                        break;
+                                                    }
+                                                    if (sev === 'medium' && !groupSev) {
+                                                        groupSev = 'medium';
+                                                        targetIdx = idx;
+                                                    }
+                                                }
+                                                return (
+                                                    <button
+                                                        key={`${label}-${group.key}`}
+                                                        type="button"
+                                                        onClick={() => handleCardClickFromList(targetIdx)}
+                                                        className={`w-full px-3 py-2 flex items-center gap-2.5 text-left transition-colors active:bg-(--background-secondary) ${
+                                                            groupSev === 'high'
+                                                                ? 'bg-red-500/[0.045]'
+                                                                : groupSev === 'medium'
+                                                                  ? 'bg-amber-500/[0.045]'
+                                                                  : ''
+                                                        } ${group.isEdited ? 'border-l-2 border-l-(--primary)' : ''}`}
+                                                    >
+                                                        <div className="w-6 h-[35px] rounded-[3px] overflow-hidden bg-(--background-tertiary) ring-1 ring-black/6 dark:ring-white/10 shrink-0">
+                                                            {group.baigeId ? (
+                                                                <img
+                                                                    src={getCardThumbnailUrl(group.baigeId, locale, 'mini')}
+                                                                    alt={group.name}
+                                                                    decoding="async"
+                                                                    loading="lazy"
+                                                                    onError={(e) => {
+                                                                        const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
+                                                                        if (fb) e.currentTarget.src = fb;
+                                                                    }}
+                                                                    className="w-full h-full object-cover card-image"
+                                                                />
+                                                            ) : null}
+                                                        </div>
+                                                        <span className="flex-1 min-w-0 text-sm text-foreground truncate">
+                                                            {group.name}
+                                                        </span>
+                                                        {group.cardType === 'pendulum' && (
+                                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-(--success)/15 text-(--success) font-medium shrink-0">P</span>
+                                                        )}
+                                                        {groupSev && (
+                                                            <span
+                                                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                                                    groupSev === 'high'
+                                                                        ? 'bg-red-500 ring-3 ring-red-500/18'
+                                                                        : 'bg-amber-500 ring-3 ring-amber-500/18'
+                                                                }`}
+                                                            />
+                                                        )}
+                                                        <span
+                                                            className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-xs font-semibold shrink-0 ${
+                                                                group.count > 1
+                                                                    ? 'bg-(--primary)/12 text-(--primary)'
+                                                                    : 'text-(--foreground-muted)'
+                                                            }`}
+                                                        >
+                                                            ×{group.count}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
-                                </button>
-                                );
-                            })}
+                                )
+                            )}
                             {/* Add Card button */}
                             <button
                                 onClick={() => setSearchMode('add')}
-                                className="w-full mt-2 px-3 py-2.5 rounded-lg border border-dashed border-[var(--card-border)] text-[var(--foreground-muted)] active:text-[var(--primary)] active:border-[var(--primary)] transition-all duration-150 flex items-center justify-center gap-2"
+                                className="w-full px-3 py-2.5 rounded-xl border border-dashed border-[var(--card-border)] text-[var(--foreground-muted)] active:text-[var(--primary)] active:border-[var(--primary)] transition-all duration-150 flex items-center justify-center gap-2"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -914,7 +973,7 @@ export default function MobileCardDrawer({
                         </h2>
                         {/* 位置指示器 + 识别源按钮 */}
                         <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs text-[var(--foreground-muted)] font-mono">
+                            <span className="text-xs text-[var(--foreground-muted)] font-mono tabular-nums">
                                 {selectedCardIndex + 1}/{recognizedCards.length}
                             </span>
                             {/* Edit menu */}

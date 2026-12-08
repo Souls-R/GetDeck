@@ -6,6 +6,7 @@ import { fetchApi } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
 import { isAppleTouchDevice } from '@/app/utils/browserSafe';
 import LanguageSwitcher from './LanguageSwitcher';
+import SiteFooter from './SiteFooter';
 import DeckLookupModal, { extractDeckCodeFromInput } from './DeckLookupModal';
 
 export { extractDeckCodeFromInput };
@@ -157,7 +158,7 @@ export default function UploadArea({
     return (
         <div className="absolute inset-0 z-20 overflow-auto bg-(--background)">
             {/* 顶部导航 */}
-            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-sm border-b border-(--card-border)">
+            <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
@@ -167,7 +168,7 @@ export default function UploadArea({
                         </div>
                         <span className="font-semibold text-(--foreground)">GetDeck</span>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4">
                         <button
                             onClick={onQuickStart}
                             className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors cursor-pointer"
@@ -175,7 +176,7 @@ export default function UploadArea({
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                             </svg>
-                            <span>{t('header.quickStart')}</span>
+                            <span className="hidden sm:inline">{t('header.quickStart')}</span>
                         </button>
                         <a
                             href="#changelog"
@@ -188,7 +189,7 @@ export default function UploadArea({
                         </a>
                         <LanguageSwitcher />
                         <a
-                            href="https://github.com/Souls-R/getdeck"
+                            href="https://github.com/Souls-R/GetDeck"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
@@ -208,7 +209,7 @@ export default function UploadArea({
                     {/* 标签 */}
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-(--background-secondary) border border-(--card-border) mb-6 sm:mb-8">
                         <span className="w-2 h-2 rounded-full bg-(--accent) animate-pulse"></span>
-                        <span className="text-xs sm:text-sm text-(--foreground-muted)">
+                        <span className="text-xs sm:text-sm tabular-nums text-(--foreground-muted)">
                             {deckCount !== null ? t('upload.heroDeckCount', { count: deckCount.toLocaleString() }) : t('upload.heroTag')}
                         </span>
                     </div>
@@ -393,7 +394,7 @@ export default function UploadArea({
                             }
                         ].map((item, i) => (
                             <div key={i} className="relative">
-                                <div className="text-5xl sm:text-6xl font-bold text-(--card-border) mb-4">
+                                <div className="text-5xl sm:text-6xl font-bold tabular-nums text-(--card-border) mb-4">
                                     {item.step}
                                 </div>
                                 <h3 className="text-lg font-semibold text-(--foreground) mb-2">
@@ -507,20 +508,7 @@ export default function UploadArea({
                 </div>
             </section> */}
 
-            {/* 页脚 */}
-            <footer className="py-8 px-4 sm:px-6 border-t border-(--card-border)">
-                <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-(--foreground-muted)">
-                    <p>{t('upload.footerCopyright')}</p>
-                    <div className="flex flex-wrap items-center justify-center gap-6">
-                        <Link href="/about" className="hover:text-(--primary) transition-colors">{t('common.about')}</Link>
-                        <Link href="/changelog" className="hover:text-(--primary) transition-colors">{t('header.changelog')}</Link>
-                        <a href="https://github.com/Souls-R/GetDeck" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">GitHub</a>
-                        <a href="https://github.com/Souls-R/GetDeck/issues" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">{t('common.feedback')}</a>
-                        <a href="https://github.com/Souls-R/GetDeck/wiki/GetDeck-API-%E6%96%87%E6%A1%A3" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">API</a>
-                        <a href="https://qm.qq.com/q/BMOI04uaNG" target="_blank" rel="noopener noreferrer" className="hover:text-(--primary) transition-colors">{t('common.joinGroup')}</a>
-                    </div>
-                </div>
-            </footer>
+            <SiteFooter currentPage="home" maxWidth="max-w-5xl" />
 
             <input
                 type="file"

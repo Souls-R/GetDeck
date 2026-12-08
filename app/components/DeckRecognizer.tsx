@@ -1401,6 +1401,24 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         }
     };
 
+    const handleBackToHome = useCallback(() => {
+        resetHoverLockState();
+        resetState();
+        artworkCacheRef.current.clear();
+        setIsSampleSession(false);
+        setSampleToastState('hidden');
+        setSourceType('image');
+        setForcePendulumMode(false);
+        setSelectedCardArtwork(null);
+        setCurrentHistoryId(null);
+        setUploadedImage(null);
+        setOriginalImage(null);
+        setShowCropper(false);
+        setShowMobileDrawer(false);
+        setRiskModal((prev) => ({ ...prev, open: false }));
+        setDeckCodeModal({ show: false });
+    }, [resetHoverLockState, resetState, setOriginalImage]);
+
     const isProcessing = processingStage === 'detecting' || processingStage === 'identifying';
 
     return (
@@ -1420,6 +1438,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             <Header
                 show={originalImage !== null || sourceType === 'ydk' || (uploadedImage !== null && !showCropper)}
                 onQuickStart={() => setShowWelcome(true)}
+                onBackHome={handleBackToHome}
             />
 
             <div className={`flex flex-1 overflow-hidden relative ${isMobile ? 'flex-col' : ''}`}>
@@ -1494,7 +1513,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                                     <p className="text-(--foreground) font-medium mb-1">
                                         {statusText || t('recognition.loadingModel')}
                                     </p>
-                                    <p className="text-sm text-(--foreground-muted)">
+                                    <p className="text-sm tabular-nums text-(--foreground-muted)">
                                         {modelDownloadProgress !== null
                                             ? `${modelDownloadProgress}%`
                                             : ''}
@@ -1735,7 +1754,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                                     <h3 className="text-lg font-bold text-foreground">{t('deckCodeModal.generateSuccess')}</h3>
                                 </div>
                                 <div className="bg-(--background-secondary) rounded-lg p-4 mb-4">
-                                    <p className="text-sm text-foreground font-mono break-all select-all">{deckCodeModal.code}</p>
+                                    <p className="text-sm text-foreground font-mono tabular-nums break-all select-all">{deckCodeModal.code}</p>
                                 </div>
                                 {deckCodeModal.warning && (
                                     <p className="text-xs text-yellow-500 mb-4">{deckCodeModal.warning}</p>

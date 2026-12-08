@@ -1,32 +1,53 @@
 import React from 'react';
+import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
+import LanguageSwitcher from './LanguageSwitcher';
 
 interface HeaderProps {
     show?: boolean;
     onQuickStart?: () => void;
+    onBackHome?: () => void;
 }
 
 export default function Header({
     show = true,
-    onQuickStart
+    onQuickStart,
+    onBackHome,
 }: HeaderProps) {
     const { t } = useTranslation();
 
     if (!show) return null;
 
     return (
-        <header className="h-14 flex items-center justify-between px-4 sm:px-6 bg-(--card-bg) border-b border-(--card-border) shrink-0 z-10">
-            <a href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+        <header className="h-14 flex items-center justify-between px-4 sm:px-6 bg-(--card-bg)/85 backdrop-blur-md border-b border-(--card-border) shrink-0 z-30">
+            <Link
+                href="/"
+                onClick={(e) => {
+                    if (
+                        onBackHome &&
+                        e.button === 0 &&
+                        !e.metaKey &&
+                        !e.ctrlKey &&
+                        !e.shiftKey &&
+                        !e.altKey
+                    ) {
+                        e.preventDefault();
+                        onBackHome();
+                    }
+                }}
+                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            >
                 <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
                     <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                     </svg>
                 </div>
                 <span className="font-semibold text-(--foreground)">GetDeck</span>
-            </a>
-            <div className="flex items-center gap-4">
+            </Link>
+            <div className="flex items-center gap-3 sm:gap-4">
                 {onQuickStart && (
                     <button
+                        type="button"
                         onClick={onQuickStart}
                         className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors cursor-pointer"
                     >
@@ -36,22 +57,18 @@ export default function Header({
                         <span className="hidden sm:inline">{t('header.quickStart')}</span>
                     </button>
                 )}
-                <a
-                    href="/#changelog"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        window.history.replaceState(null, '', '/#changelog');
-                        window.location.reload();
-                    }}
+                <Link
+                    href="/changelog"
                     className="hidden sm:flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
                 >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span className="hidden sm:inline">{t('header.changelog')}</span>
-                </a>
+                </Link>
+                <LanguageSwitcher />
                 <a
-                    href="https://github.com/Souls-R/getdeck"
+                    href="https://github.com/Souls-R/GetDeck"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"

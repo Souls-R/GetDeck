@@ -486,7 +486,7 @@ export default function CardCanvas({
     return (
         <div
             ref={containerRef}
-            className="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-6 bg-[var(--background-secondary)]"
+            className="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-6 bg-canvas-dots"
             style={{ paddingBottom: 'max(4rem, 15%)' }}
             onClick={handleContainerClick}
         >
