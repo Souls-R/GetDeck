@@ -44,6 +44,7 @@ const CropperModal = dynamic(() => import('./ui/CropperModal'), {
 });
 const ShareModal = dynamic(() => import('./ui/ShareModal'), { ssr: false });
 const DeckRiskModal = dynamic(() => import('./ui/DeckRiskModal'), { ssr: false });
+const NonMdNoticeModal = dynamic(() => import('./ui/NonMdNoticeModal'), { ssr: false });
 
 const loadImage = (file: File): Promise<HTMLImageElement> => {
     return new Promise((resolve, reject) => {
@@ -169,6 +170,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [deckCodeCopied, setDeckCodeCopied] = useState(false);
     const [showShareModal, setShowShareModal] = useState(false);
     const [showLowCountWarning, setShowLowCountWarning] = useState(false);
+    const [dismissedNonMdImage, setDismissedNonMdImage] = useState<HTMLImageElement | null>(null);
     const [riskModal, setRiskModal] = useState<{
         open: boolean;
         mode: 'code' | 'share';
@@ -598,8 +600,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             setUploadedImage(null);
             setOriginalImage(null);
         } else {
-            // 图片模式
+            // 图片模式（从历史记录恢复时不再重复弹出非 MD 截图初次识别提示）
             setSourceType('image');
+            setDismissedNonMdImage(image);
             setUploadedImage(image);
             setOriginalImage(image);
         }
@@ -1019,6 +1022,26 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             locale,
         });
     }, [processingStage, recognizedCards, cardInfoVersion, sourceType, locale]);
+
+    const hasManualEdits = useMemo(
+        () => recognizedCards.some((c) => c.isEdited),
+        [recognizedCards]
+    );
+
+    const showNonMdNotice = Boolean(
+        sourceType === 'image' &&
+            processingStage === 'done' &&
+            originalImage &&
+            !isSampleSession &&
+            !hasManualEdits &&
+            !showCropper &&
+            !showLowCountWarning &&
+            !showWelcome &&
+            !showUpdateNotice &&
+            !riskModal.open &&
+            dismissedNonMdImage !== originalImage &&
+            deckDiagnostics?.risks.some((r) => r.category === 'non_md_screenshot')
+    );
 
     const ensureAllCardInfoLoaded = useCallback(async () => {
         const missingEntries: { id: number; name: string }[] = [];
@@ -1693,6 +1716,14 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* 识别完成后检测到非 Master Duel 截图时立即弹出提醒（每张图仅提示一次） */}
+            {showNonMdNotice && (
+                <NonMdNoticeModal
+                    isOpen={showNonMdNotice}
+                    onClose={() => setDismissedNonMdImage(originalImage)}
+                />
             )}
 
             {/* 历史记录抽屉 */}
