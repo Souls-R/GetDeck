@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useRef, useState, useCallback, useEffect, useId } from 'react';
 import { resolveFallbackCardImageUrl } from '@/app/config';
 import { shouldSkipIdleWarmup } from '@/app/utils/browserSafe';
 
@@ -87,6 +87,8 @@ export function warmHoloCardImages(urls: string[]): () => void {
 }
 
 export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
+    const rawId = useId();
+    const clipId = `holo-card-squircle-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
     const cardRef = useRef<HTMLDivElement>(null);
     const imgRef = useRef<HTMLImageElement>(null);
     const [isInteracting, setIsInteracting] = useState(false);
@@ -224,7 +226,7 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
         >
             <svg width="0" height="0" className="absolute pointer-events-none" style={{ position: 'absolute', opacity: 0 }}>
                 <defs>
-                    <clipPath id="holo-card-squircle" clipPathUnits="objectBoundingBox">
+                    <clipPath id={clipId} clipPathUnits="objectBoundingBox">
                         <path d={SQUIRCLE_PATH} />
                     </clipPath>
                 </defs>
@@ -233,6 +235,7 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
             <div
                 ref={cardRef}
                 className={`holo-card ${isInteracting ? 'interacting' : ''}`}
+                style={{ '--holo-clip': `url(#${clipId})` } as React.CSSProperties}
             >
                 <div className="holo-card-content">
                     <div className="holo-card__holo"></div>

@@ -488,8 +488,8 @@ img {
 .holo-card-content {
   position: absolute;
   inset: 0;
-  border-radius: 3.5% / 2.414%;
-  clip-path: url(#holo-card-squircle);
+  /* Do NOT set border-radius here: circular border-radius cuts 3x deeper at 45° than the squircle clip-path */
+  clip-path: var(--holo-clip, url(#holo-card-squircle));
   overflow: hidden;
   transform: translateZ(0);
   /* Force front face — transparent backing prevents #000 subpixel bleed during switches */
@@ -502,8 +502,7 @@ img {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 3.5% / 2.414%;
-  clip-path: url(#holo-card-squircle);
+  clip-path: var(--holo-clip, url(#holo-card-squircle));
   background: #333;
   transform: translateZ(-2px);
   opacity: 0;

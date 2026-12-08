@@ -529,7 +529,7 @@ export default function MobileCardDrawer({
                 )}
                 {info && (
                     <div className="space-y-4">
-                        <div className="w-full rounded-xl overflow-visible">
+                        <div className="w-full max-w-[360px] mx-auto rounded-xl overflow-visible">
                             <HoloCard
                                 src={getCardImageUrl(info.password, locale)}
                                 alt="Official Art"
