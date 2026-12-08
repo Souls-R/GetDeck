@@ -524,113 +524,93 @@ export default function Sidebar({
 
                 const deckCounts = getDeckCounts(recognizedCards);
 
-                const renderSection = (
-                    label: string,
-                    dotClass: string,
-                    totalCount: number,
-                    groups: CardGroupItem[]
-                ) => {
-                    if (groups.length === 0) return null;
-                    return (
-                        <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] overflow-hidden">
-                            <div className="px-3.5 py-2 border-b border-[var(--card-border)] bg-[var(--background-secondary)]/65 flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <span className={`w-2 h-2 rounded-full ${dotClass}`} />
-                                    <span className="text-xs font-semibold text-[var(--foreground)]">{label}</span>
+                const renderGroupRows = (groups: CardGroupItem[], sectionKey: string) =>
+                    groups.map((group) => {
+                        let groupSev: AnomalySeverity | undefined;
+                        let targetIdx = group.indices[0];
+                        for (const idx of group.indices) {
+                            const sev = diagnostics?.cardSeverity.get(idx);
+                            if (sev === 'high') {
+                                groupSev = 'high';
+                                targetIdx = idx;
+                                break;
+                            }
+                            if (sev === 'medium' && !groupSev) {
+                                groupSev = 'medium';
+                                targetIdx = idx;
+                            }
+                        }
+                        return (
+                            <button
+                                key={`${sectionKey}-${group.key}`}
+                                type="button"
+                                onClick={() => onSelectCard(targetIdx)}
+                                className={`w-full px-2.5 py-1.5 rounded-lg border flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer group ${
+                                    groupSev === 'high'
+                                        ? 'border-red-500/35 bg-red-500/[0.06] hover:bg-red-500/[0.11]'
+                                        : groupSev === 'medium'
+                                          ? 'border-amber-500/35 bg-amber-500/[0.06] hover:bg-amber-500/[0.11]'
+                                          : 'border-transparent bg-[var(--background-secondary)]/65 hover:bg-[var(--background-secondary)] hover:border-[var(--card-border)]'
+                                } ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
+                            >
+                                <div className="w-6 h-[34px] rounded-[3px] overflow-hidden bg-[var(--background-tertiary)] shrink-0">
+                                    {group.baigeId ? (
+                                        <img
+                                            src={getCardThumbnailUrl(group.baigeId, locale, 'mini')}
+                                            alt={group.name}
+                                            decoding="async"
+                                            loading="lazy"
+                                            onError={(e) => {
+                                                const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
+                                                if (fb) e.currentTarget.src = fb;
+                                            }}
+                                            className="w-full h-full object-cover card-image"
+                                        />
+                                    ) : null}
                                 </div>
-                                <span className="text-xs font-mono tabular-nums text-[var(--foreground-muted)]">
-                                    {totalCount}
+                                <span className="flex-1 min-w-0 text-sm text-[var(--foreground)] group-hover:text-[var(--primary)] truncate transition-colors">
+                                    {group.name}
                                 </span>
-                            </div>
-                            <div className="divide-y divide-[var(--card-border)]/60">
-                                {groups.map((group) => {
-                                    let groupSev: AnomalySeverity | undefined;
-                                    let targetIdx = group.indices[0];
-                                    for (const idx of group.indices) {
-                                        const sev = diagnostics?.cardSeverity.get(idx);
-                                        if (sev === 'high') {
-                                            groupSev = 'high';
-                                            targetIdx = idx;
-                                            break;
-                                        }
-                                        if (sev === 'medium' && !groupSev) {
-                                            groupSev = 'medium';
-                                            targetIdx = idx;
-                                        }
-                                    }
-                                    return (
-                                        <button
-                                            key={`${label}-${group.key}`}
-                                            type="button"
-                                            onClick={() => onSelectCard(targetIdx)}
-                                            className={`w-full px-3 py-1.5 flex items-center gap-2.5 text-left transition-colors cursor-pointer group ${
-                                                groupSev === 'high'
-                                                    ? 'bg-red-500/[0.045] hover:bg-red-500/[0.09]'
-                                                    : groupSev === 'medium'
-                                                      ? 'bg-amber-500/[0.045] hover:bg-amber-500/[0.09]'
-                                                      : 'hover:bg-[var(--background-secondary)]/80'
-                                            } ${group.isEdited ? 'border-l-2 border-l-[var(--primary)]' : ''}`}
-                                        >
-                                            <div className="w-6 h-[35px] rounded-[3px] overflow-hidden bg-[var(--background-tertiary)] ring-1 ring-black/6 dark:ring-white/10 shrink-0">
-                                                {group.baigeId ? (
-                                                    <img
-                                                        src={getCardThumbnailUrl(group.baigeId, locale, 'mini')}
-                                                        alt={group.name}
-                                                        decoding="async"
-                                                        loading="lazy"
-                                                        onError={(e) => {
-                                                            const fb = resolveFallbackCardImageUrl(e.currentTarget.src);
-                                                            if (fb) e.currentTarget.src = fb;
-                                                        }}
-                                                        className="w-full h-full object-cover card-image"
-                                                    />
-                                                ) : null}
-                                            </div>
-                                            <span className="flex-1 min-w-0 text-sm text-[var(--foreground)] group-hover:text-[var(--primary)] truncate transition-colors">
-                                                {group.name}
-                                            </span>
-                                            {group.cardType === 'pendulum' && (
-                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium shrink-0">
-                                                    P
-                                                </span>
-                                            )}
-                                            {groupSev && (
-                                                <span
-                                                    className={`w-2 h-2 rounded-full shrink-0 ${
-                                                        groupSev === 'high'
-                                                            ? 'bg-red-500 ring-3 ring-red-500/18'
-                                                            : 'bg-amber-500 ring-3 ring-amber-500/18'
-                                                    }`}
-                                                />
-                                            )}
-                                            <span
-                                                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-xs font-semibold shrink-0 ${
-                                                    group.count > 1
-                                                        ? 'bg-[var(--primary)]/12 text-[var(--primary)]'
-                                                        : 'text-[var(--foreground-muted)]'
-                                                }`}
-                                            >
-                                                ×{group.count}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    );
-                };
+                                {groupSev && (
+                                    <span
+                                        className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                            groupSev === 'high'
+                                                ? 'bg-red-500/15 text-red-500'
+                                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                        }`}
+                                    >
+                                        !
+                                    </span>
+                                )}
+                                {group.cardType === 'pendulum' && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium shrink-0">
+                                        P
+                                    </span>
+                                )}
+                                <span
+                                    className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-xs font-semibold shrink-0 ${
+                                        group.count > 1
+                                            ? 'bg-[var(--primary)]/12 text-[var(--primary)]'
+                                            : 'text-[var(--foreground-subtle)]'
+                                    }`}
+                                >
+                                    ×{group.count}
+                                </span>
+                            </button>
+                        );
+                    });
 
                 return (
                     <div className="flex flex-col h-full">
                         {/* 头部统计 */}
-                        <div className="p-4 border-b border-[var(--card-border)] bg-gradient-card">
+                        <div className="px-3.5 py-3.5 border-b border-[var(--card-border)] bg-gradient-card">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
-                                        <span className="text-base font-bold font-mono tabular-nums text-[var(--primary)]">{recognizedCards.length}</span>
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/12 border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
+                                        <span className="text-sm font-bold font-mono tabular-nums text-[var(--primary)]">{recognizedCards.length}</span>
                                     </div>
                                     <div className="min-w-0">
-                                        <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-1">
+                                        <h2 className="text-sm lg:text-base font-bold text-[var(--foreground)] flex items-center gap-1">
                                             {t('sidebar.recognitionDone')}
                                             <span className="relative group">
                                                 <button className="text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors cursor-pointer">
@@ -642,7 +622,7 @@ export default function Sidebar({
                                                 </div>
                                             </span>
                                         </h2>
-                                        <p className={`text-xs tabular-nums text-[var(--foreground-muted)] min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
+                                        <p className={`text-[11px] lg:text-xs tabular-nums whitespace-nowrap text-[var(--foreground-muted)] min-h-4 transition-opacity duration-200 ${deckCounts ? 'opacity-100' : 'opacity-0'}`}>
                                             {deckCounts ? t('sidebar.deckBreakdown', deckCounts) : '\u00A0'}
                                         </p>
                                     </div>
@@ -740,14 +720,36 @@ export default function Sidebar({
                             )}
                         </div>
 
-                        {/* 卡片列表：按主卡组与额外卡组清晰分段，对齐 /deck 视觉规范 */}
-                        <div ref={cardListScrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3">
-                            {renderSection(t('deck.mainDeck'), 'bg-amber-500', mainTotal, mainGroups)}
-                            {renderSection(t('deck.extraDeck'), 'bg-purple-500', extraTotal, extraGroups)}
+                        {/* 卡片列表：无嵌套卡片的清爽单层行结构 + 极简文字分割 */}
+                        <div ref={cardListScrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar p-2.5">
+                            {mainGroups.length > 0 && (
+                                <div>
+                                    {extraGroups.length > 0 && (
+                                        <div className="px-2 pt-0.5 pb-1.5 flex items-center justify-between text-[11px] font-medium text-[var(--foreground-subtle)]">
+                                            <span>{t('deck.mainDeck')}</span>
+                                            <span className="font-mono tabular-nums">{mainTotal}</span>
+                                        </div>
+                                    )}
+                                    <div className="space-y-1">
+                                        {renderGroupRows(mainGroups, 'main')}
+                                    </div>
+                                </div>
+                            )}
+                            {extraGroups.length > 0 && (
+                                <div className={mainGroups.length > 0 ? 'mt-3 pt-2.5 border-t border-[var(--card-border)]/70' : ''}>
+                                    <div className="px-2 pb-1.5 flex items-center justify-between text-[11px] font-medium text-[var(--foreground-subtle)]">
+                                        <span>{t('deck.extraDeck')}</span>
+                                        <span className="font-mono tabular-nums">{extraTotal}</span>
+                                    </div>
+                                    <div className="space-y-1">
+                                        {renderGroupRows(extraGroups, 'extra')}
+                                    </div>
+                                </div>
+                            )}
                             {/* Add Card button */}
                             <button
                                 onClick={() => setSearchMode('add')}
-                                className="w-full px-3 py-2.5 rounded-xl border border-dashed border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--foreground-muted)] hover:text-[var(--primary)] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-full mt-2 px-3 py-2.5 rounded-lg border border-dashed border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--foreground-muted)] hover:text-[var(--primary)] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
