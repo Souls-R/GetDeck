@@ -231,51 +231,127 @@ export function locateFastPreRoiFromRgba(
             }
         }
     } else if (aspect < 0.72) {
-        // 细长手机竖屏截图（非纯黑背景的视频/聊天界面含卡组图）：纵向滑窗定位高密度卡组行区间
+        // 细长竖屏图 (aspect < 0.72)：同时兼容「顶底含聊天/评论区的手机全屏截图」与「Neuron/竖向预裁剪长卡组图」
+        // 采用色彩饱和度加权边缘能量做无固定高度上限的连续行段聚合（自动跨越主/额外分界栏，绝不截断竖向预裁剪卡组）
         const subW = tx1 - tx0;
-        const winRows = Math.min(ty1 - ty0, Math.max(8, Math.round(subW * 1.15)));
-        if (ty1 - ty0 > winRows + 2) {
-            const rowScore = new Float32Array(sh);
-            const xStart = tx0 + Math.floor(subW * 0.05);
-            const xEnd = tx1 - Math.floor(subW * 0.05);
+        const subH = ty1 - ty0;
+        const xStart = Math.max(1, tx0 + Math.floor(subW * 0.05));
+        const xEnd = Math.min(sw - 1, tx1 - Math.floor(subW * 0.05));
 
+        if (xEnd > xStart && subH > 12) {
+            const rawRow = new Float32Array(sh);
+            const spanW = xEnd - xStart;
             for (let y = Math.max(1, ty0); y < Math.min(sh - 1, ty1); y++) {
                 let s = 0;
-                for (let x = Math.max(1, xStart); x < Math.min(sw - 1, xEnd); x++) {
+                for (let x = xStart; x < xEnd; x++) {
                     const idx = y * sw + x;
                     const gx = Math.abs(lum[idx + 1] - lum[idx - 1]);
                     const gy = Math.abs(lum[idx + sw] - lum[idx - sw]);
                     const c = sat[idx];
-                    s += Math.min(80, gx) * 0.55 + Math.min(80, gy) * 0.35 + Math.min(90, c) * 0.65;
+                    s +=
+                        (Math.min(80, gx) * 0.4 + Math.min(80, gy) * 0.25) *
+                            (0.25 + Math.min(90, c) / 60) +
+                        Math.min(90, c) * 0.75;
                 }
-                rowScore[y] = s;
+                rawRow[y] = s / spanW;
             }
 
-            const pref = new Float64Array(sh + 1);
-            for (let y = 0; y < sh; y++) pref[y + 1] = pref[y] + rowScore[y];
-
-            let bestStart = ty0;
-            let bestSum = -1;
-            for (let sRow = ty0; sRow + winRows <= ty1; sRow++) {
-                const val = pref[sRow + winRows] - pref[sRow];
-                if (val > bestSum) {
-                    bestSum = val;
-                    bestStart = sRow;
+            const smoothRadius = subH >= 120 ? 2 : 1;
+            const smooth = new Float32Array(sh);
+            let maxScore = 0;
+            for (let y = ty0; y < ty1; y++) {
+                let acc = 0;
+                let cnt = 0;
+                for (let k = -smoothRadius; k <= smoothRadius; k++) {
+                    const ny = y + k;
+                    if (ny >= ty0 && ny < ty1) {
+                        acc += rawRow[ny];
+                        cnt++;
+                    }
                 }
+                smooth[y] = acc / Math.max(1, cnt);
+                if (smooth[y] > maxScore) maxScore = smooth[y];
             }
 
-            const padRows = Math.ceil(subW * 0.08);
-            wy0 = Math.max(ty0, bestStart - padRows);
-            wy1 = Math.min(ty1, bestStart + winRows + padRows);
+            if (maxScore > 8) {
+                const thresh = maxScore * 0.22;
+                const maxGap = Math.max(4, Math.round(subW * 0.3));
+                const segs: [number, number, number][] = [];
+                let curStart = -1;
+                let gap = 0;
+                for (let y = ty0; y < ty1; y++) {
+                    if (smooth[y] >= thresh) {
+                        if (curStart === -1) curStart = y;
+                        gap = 0;
+                    } else if (curStart !== -1) {
+                        gap++;
+                        if (gap > maxGap) {
+                            const sEnd = y - gap + 1;
+                            let sum = 0;
+                            for (let r = curStart; r < sEnd; r++) sum += smooth[r];
+                            segs.push([curStart, sEnd, sum]);
+                            curStart = -1;
+                            gap = 0;
+                        }
+                    }
+                }
+                if (curStart !== -1) {
+                    const sEnd = ty1 - gap;
+                    let sum = 0;
+                    for (let r = curStart; r < sEnd; r++) sum += smooth[r];
+                    segs.push([curStart, sEnd, sum]);
+                }
+
+                let bestIdx = -1;
+                let bestEnergy = -1;
+                for (let i = 0; i < segs.length; i++) {
+                    if (segs[i][2] > bestEnergy) {
+                        bestEnergy = segs[i][2];
+                        bestIdx = i;
+                    }
+                }
+
+                if (bestIdx !== -1) {
+                    let m0 = segs[bestIdx][0];
+                    let m1 = segs[bestIdx][1];
+                    const minSubLen = Math.max(3, Math.round(subW * 0.1));
+                    const mergeDist = Math.max(6, Math.round(subW * 0.4));
+                    for (let i = 0; i < segs.length; i++) {
+                        if (i === bestIdx) continue;
+                        const [s0, s1, sSum] = segs[i];
+                        const sLen = s1 - s0;
+                        if (
+                            sLen >= minSubLen &&
+                            sSum / Math.max(1, sLen) >= maxScore * 0.3 &&
+                            (Math.abs(m0 - s1) <= mergeDist || Math.abs(s0 - m1) <= mergeDist)
+                        ) {
+                            m0 = Math.min(m0, s0);
+                            m1 = Math.max(m1, s1);
+                        }
+                    }
+
+                    if (m1 - m0 >= subW * 0.45) {
+                        const padRows = Math.ceil(subW * 0.08);
+                        wy0 = Math.max(ty0, m0 - padRows);
+                        wy1 = Math.min(ty1, m1 + padRows);
+                    }
+                }
+            }
         }
     }
 
-    return {
-        x1: Math.max(0, Math.round((wx0 / sw) * origW)),
-        y1: Math.max(0, Math.round((wy0 / sh) * origH)),
-        x2: Math.min(origW, Math.round((wx1 / sw) * origW)),
-        y2: Math.min(origH, Math.round((wy1 / sh) * origH)),
-    };
+    let rx1 = Math.max(0, Math.round((wx0 / sw) * origW));
+    let ry1 = Math.max(0, Math.round((wy0 / sh) * origH));
+    let rx2 = Math.min(origW, Math.round((wx1 / sw) * origW));
+    let ry2 = Math.min(origH, Math.round((wy1 / sh) * origH));
+
+    // 若边缘裁剪幅度不足 3.5%（即用户已提前紧贴卡组边缘裁剪好），直接吸附回原图边界，避免削掉最外圈卡框像素
+    if (rx1 <= origW * 0.035) rx1 = 0;
+    if (ry1 <= origH * 0.035) ry1 = 0;
+    if (rx2 >= origW * 0.965) rx2 = origW;
+    if (ry2 >= origH * 0.965) ry2 = origH;
+
+    return { x1: rx1, y1: ry1, x2: rx2, y2: ry2 };
 }
 
 export function locateFastPreRoi(image: HTMLImageElement | HTMLCanvasElement): ImageRect {

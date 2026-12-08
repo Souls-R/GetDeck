@@ -849,8 +849,59 @@ test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto
         }
     }
     const portRoi = locateFastPreRoiFromRgba(portRgba, pw, ph, 1080, 2340);
-    assert.ok(portRoi.y1 >= 680 && portRoi.y1 <= 760, `expected top black bar stripped, got y1=${portRoi.y1}`);
-    assert.ok(portRoi.y2 >= 1580 && portRoi.y2 <= 1660, `expected bottom black bar stripped, got y2=${portRoi.y2}`);
+    assert.ok(portRoi.y1 >= 650 && portRoi.y1 <= 760, `expected top black bar stripped, got y1=${portRoi.y1}`);
+    assert.ok(portRoi.y2 >= 1580 && portRoi.y2 <= 1690, `expected bottom black bar stripped, got y2=${portRoi.y2}`);
+
+    // 2b. Tall vertical pre-cropped deck (e.g. Neuron 5x11 or partial vertical crop, 80x180 -> 460x1035, aspect=0.44 < 0.72)
+    // with an Extra Deck header divider around y=118..126: must NOT clip top or bottom cards (snaps to [0, 0, 460, 1035])
+    const tallCropRgba = new Uint8Array(80 * 180 * 4);
+    for (let y = 0; y < 180; y++) {
+        for (let x = 0; x < 80; x++) {
+            const p = (y * 80 + x) * 4;
+            const inHeaderGap = y >= 118 && y <= 126;
+            if (!inHeaderGap && x >= 3 && x <= 76 && y >= 3 && y <= 176) {
+                const edge = x % 14 === 0 || y % 16 === 0;
+                tallCropRgba[p] = edge ? 230 : 180;
+                tallCropRgba[p + 1] = edge ? 195 : 70;
+                tallCropRgba[p + 2] = edge ? 55 : 165;
+            } else {
+                tallCropRgba[p] = 18;
+                tallCropRgba[p + 1] = 26;
+                tallCropRgba[p + 2] = 44;
+            }
+            tallCropRgba[p + 3] = 255;
+        }
+    }
+    assert.deepEqual(
+        locateFastPreRoiFromRgba(tallCropRgba, 80, 180, 460, 1035),
+        { x1: 0, y1: 0, x2: 460, y2: 1035 },
+        'tall vertical pre-cropped deck must remain 100% unclipped'
+    );
+
+    // 2c. Wide pre-cropped Extra-Deck-only 2-row crop (180x58 -> 850x270, aspect=3.15 > 1.18): must remain [0, 0, 850, 270]
+    const wideCropRgba = new Uint8Array(180 * 58 * 4);
+    for (let y = 0; y < 58; y++) {
+        for (let x = 0; x < 180; x++) {
+            const p = (y * 180 + x) * 4;
+            const inRow2EmptyRight = y >= 30 && x >= 92;
+            if (!inRow2EmptyRight && x >= 3 && x <= 176 && y >= 2 && y <= 55) {
+                const edge = x % 17 === 0 || y % 26 === 0;
+                wideCropRgba[p] = edge ? 225 : 155;
+                wideCropRgba[p + 1] = edge ? 190 : 65;
+                wideCropRgba[p + 2] = edge ? 60 : 185;
+            } else {
+                wideCropRgba[p] = 16;
+                wideCropRgba[p + 1] = 24;
+                wideCropRgba[p + 2] = 40;
+            }
+            wideCropRgba[p + 3] = 255;
+        }
+    }
+    assert.deepEqual(
+        locateFastPreRoiFromRgba(wideCropRgba, 180, 58, 850, 270),
+        { x1: 0, y1: 0, x2: 850, y2: 270 },
+        'wide pre-cropped Extra-Deck / Main-only image must remain 100% unclipped'
+    );
 
     // 3. stripGiantPreviewBoxes removes 3x-area left preview card while keeping all 60+15 grid cards
     const gridBoxes = [];
