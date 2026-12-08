@@ -534,3 +534,188 @@ test('buildCardInfoFromYgocdb decodes Pendulum scales, Link arrows, and Xyz rank
     assert.equal(zeus.cardInfo.level, undefined);
     assert.deepEqual(getCardBadges(zeus.cardInfo, 'zh'), ['怪兽/超量/效果', '机械/光 ☆12', '3000/3000']);
 });
+
+test('Master Duel deterministic sort-order heuristic catches interior misrecognitions, auto-refines near-ties, and has 0 false positives on Pendulum, dragged tail cards, or YGOPro screenshots', async () => {
+    const mdRegRaw = await readFile(new URL('../public/md_regulation.json', import.meta.url), 'utf8');
+    const mdRegDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${mdRegRaw};`).toString('base64')}`;
+    const cardNameSrc = (await readFile(new URL('../app/i18n/cardName.ts', import.meta.url), 'utf8'))
+        .replace("'../utils/cardApi'", `'${cardApiDataUrl}'`);
+    const cardNameJs = ts.transpileModule(cardNameSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const cardNameDataUrl = `data:text/javascript;base64,${Buffer.from(cardNameJs).toString('base64')}`;
+
+    const diagSrc = (await readFile(new URL('../app/utils/deckDiagnostics.ts', import.meta.url), 'utf8'))
+        .replace("'../../public/md_regulation.json'", `'${mdRegDataUrl}'`)
+        .replace("'../i18n/cardName'", `'${cardNameDataUrl}'`);
+    const diagJs = ts.transpileModule(diagSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const { evaluateDeckDiagnostics, autoRefineRecognizedCardsByMdSort } = await import(
+        `data:text/javascript;base64,${Buffer.from(diagJs).toString('base64')}`
+    );
+
+    assert.deepEqual(
+        getCardBadges({ password: 24224830, card_type: 'Spell', property: 'Quick-Play', name: { zh: '墓穴指名者' }, text: {} }, 'zh'),
+        ['魔法/速攻']
+    );
+
+    const makeBox = (row, col, w = 80, h = 116) => ({
+        x1: 100 + col * 85,
+        y1: 50 + row * 125,
+        x2: 100 + col * 85 + w,
+        y2: 50 + row * 125 + h,
+        conf: 0.96,
+    });
+
+    const infoMap = {
+        黑魔导: { password: 46986414, card_type: 'Monster', monster_type_line: 'Spellcaster / Normal', level: 7, name: { zh: '黑魔导' }, text: {} },
+        土瓶草蟾蜍: { password: 10000001, card_type: 'Monster', monster_type_line: 'Plant / Pendulum / Effect', level: 1, name: { zh: '土瓶草蟾蜍' }, text: {} },
+        小丑与锁鸟: { password: 94145021, card_type: 'Monster', monster_type_line: 'Spellcaster / Effect', level: 1, name: { zh: '小丑与锁鸟' }, text: {} },
+        蜂兰蝎: { password: 10000002, card_type: 'Monster', monster_type_line: 'Plant / Effect', level: 3, name: { zh: '蜂兰蝎' }, text: {} },
+        屋敷童子: { password: 73642296, card_type: 'Monster', monster_type_line: 'Zombie / Tuner / Effect', level: 3, name: { zh: '屋敷童子' }, text: {} },
+        软绵雀精: { password: 42141493, card_type: 'Monster', monster_type_line: 'Winged Beast / Effect', level: 4, name: { zh: '软绵雀精' }, text: {} },
+        黏菖蒲螳螂: { password: 10000003, card_type: 'Monster', monster_type_line: 'Plant / Pendulum / Effect', level: 8, name: { zh: '黏菖蒲螳螂' }, text: {} },
+        尼比鲁: { password: 27204311, card_type: 'Monster', monster_type_line: 'Rock / Effect', level: 11, name: { zh: '尼比鲁' }, text: {} },
+        超魔剑士: { password: 10000004, card_type: 'Monster', monster_type_line: 'Spellcaster / Ritual / Effect', level: 8, name: { zh: '超魔剑士' }, text: {} },
+        皮瑞雷斯地图: { password: 10000005, card_type: 'Spell', property: 'Normal', name: { zh: '皮瑞雷斯地图' }, text: {} },
+        三战之才: { password: 25311006, card_type: 'Spell', property: 'Normal', name: { zh: '三战之才' }, text: {} },
+        魔法效果之剑: { password: 10000006, card_type: 'Spell', property: 'Equip', name: { zh: '魔法效果之剑' }, text: {} },
+        神艺学都: { password: 74733322, card_type: 'Spell', property: 'Field', name: { zh: '神艺学都' }, text: {} },
+        光与暗的仪式: { password: 10000007, card_type: 'Spell', property: 'Ritual', name: { zh: '光与暗的仪式' }, text: {} },
+        腐朽的祭仪要录: { password: 10000008, card_type: 'Spell', property: 'Continuous', name: { zh: '腐朽的祭仪要录' }, text: {} },
+        黑之魔导的帘布: { password: 10000009, card_type: 'Spell', property: 'Quick-Play', name: { zh: '黑之魔导的帘布' }, text: {} },
+        无限泡影: { password: 10045474, card_type: 'Trap', property: 'Normal', name: { zh: '无限泡影' }, text: {} },
+        神之密告: { password: 10000011, card_type: 'Trap', property: 'Counter', name: { zh: '神之密告' }, text: {} },
+        双心切换: { password: 10000012, card_type: 'Trap', property: 'Continuous', name: { zh: '双心切换' }, text: {} },
+        // Extra Deck
+        毁灭黑魔术师: { password: 20000001, card_type: 'Monster', monster_type_line: 'Spellcaster / Fusion / Effect', level: 8, name: { zh: '毁灭黑魔术师' }, text: {} },
+        虹光之宣告者: { password: 79606837, card_type: 'Monster', monster_type_line: 'Fairy / Synchro / Effect', level: 4, name: { zh: '虹光之宣告者' }, text: {} },
+        鲜花之女男爵: { password: 84815190, card_type: 'Monster', monster_type_line: 'Warrior / Synchro / Effect', level: 10, name: { zh: '鲜花之女男爵' }, text: {} },
+        御影志士: { password: 20000002, card_type: 'Monster', monster_type_line: 'Rock / Xyz / Effect', rank: 4, name: { zh: '御影志士' }, text: {} },
+        银河眼光子卿: { password: 20000003, card_type: 'Monster', monster_type_line: 'Warrior / Xyz / Effect', rank: 8, name: { zh: '银河眼光子卿' }, text: {} },
+        纳祭魔阿尼玛: { password: 94259633, card_type: 'Monster', monster_type_line: 'Spellcaster / Link / Effect', link_arrows: ['Top'], name: { zh: '纳祭魔阿尼玛' }, text: {} },
+        小夜骑士: { password: 29301450, card_type: 'Monster', monster_type_line: 'Warrior / Link / Effect', link_arrows: ['Left', 'Right'], name: { zh: '小夜骑士' }, text: {} },
+        防火墙龙: { password: 5043010, card_type: 'Monster', monster_type_line: 'Cyberse / Link / Effect', link_arrows: ['Top', 'Bottom', 'Left', 'Right'], name: { zh: '防火墙龙' }, text: {} },
+        // Misrecognition & dragged-tail test cards
+        变形斗士打火机: { password: 30000001, card_type: 'Monster', monster_type_line: 'Pyro / Tuner / Effect', level: 3, name: { zh: '变形斗士打火机' }, text: {} },
+        禁忌的圣衣: { password: 27243130, card_type: 'Spell', property: 'Quick-Play', name: { zh: '禁忌的圣衣' }, text: {} },
+        霸王之逆鳞: { password: 30000002, card_type: 'Trap', property: 'Normal', name: { zh: '霸王之逆鳞' }, text: {} },
+        无垢预幻视: { password: 48739627, card_type: 'Spell', property: 'Normal', name: { zh: '无垢预幻视' }, text: {} },
+    };
+
+    const mainPlan = [
+        '黑魔导',
+        '土瓶草蟾蜍', '小丑与锁鸟', '小丑与锁鸟',
+        '蜂兰蝎', '蜂兰蝎', '蜂兰蝎', '屋敷童子', '屋敷童子',
+        '软绵雀精', '软绵雀精', '软绵雀精',
+        '黏菖蒲螳螂',
+        '尼比鲁', '尼比鲁',
+        '超魔剑士', '超魔剑士', '超魔剑士',
+        '皮瑞雷斯地图', '皮瑞雷斯地图', '皮瑞雷斯地图', '三战之才', '三战之才',
+        '魔法效果之剑',
+        '神艺学都', '神艺学都',
+        '光与暗的仪式', '光与暗的仪式',
+        '腐朽的祭仪要录', '腐朽的祭仪要录', '腐朽的祭仪要录',
+        '黑之魔导的帘布', '黑之魔导的帘布', '黑之魔导的帘布',
+        '无限泡影', '无限泡影', '无限泡影',
+        '神之密告',
+        '双心切换', '双心切换',
+    ];
+    const extraPlan = [
+        '毁灭黑魔术师', '毁灭黑魔术师',
+        '虹光之宣告者', '鲜花之女男爵',
+        '御影志士', '银河眼光子卿',
+        '纳祭魔阿尼玛', '纳祭魔阿尼玛',
+        '小夜骑士', '小夜骑士', '小夜骑士',
+        '防火墙龙', '防火墙龙',
+    ];
+
+    const buildGridDeck = (mNames, eNames) => {
+        const out = [];
+        mNames.forEach((name, i) => {
+            out.push({
+                box: makeBox(Math.floor(i / 10), i % 10),
+                index: out.length,
+                matches: [{ id: 50000 + i, name, distance: 24, cardType: 'standard', dbHash: '' }],
+                selectedMatchIndex: 0,
+                hashStandard: '',
+                hashPendulum: '',
+            });
+        });
+        const extraBaseRow = Math.ceil(mNames.length / 10) + 1;
+        eNames.forEach((name, j) => {
+            out.push({
+                box: makeBox(extraBaseRow + Math.floor(j / 10), j % 10),
+                index: out.length,
+                matches: [{ id: 60000 + j, name, distance: 22, cardType: 'standard', dbHash: '' }],
+                selectedMatchIndex: 0,
+                hashStandard: '',
+                hashPendulum: '',
+            });
+        });
+        return out;
+    };
+
+    // 1. Clean 40 Main + 13 Extra MD-sorted deck (including Lv1 Effect Pendulum before Lv1/Lv3 Effect!) -> 0 risks
+    const cleanDeck = buildGridDeck(mainPlan, extraPlan);
+    const cleanDiag = evaluateDeckDiagnostics(cleanDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(cleanDiag.risks.length, 0);
+    assert.equal(cleanDiag.cardSeverity.size, 0);
+
+    // 2. Newly dragged crisp tail card at end of Main ('无垢预幻视' Normal Spell after Continuous Trap, dist=24) & end of Extra ('纳祭魔阿尼玛' Link-1 after Link-4, dist=22) -> exempted, 0 risks!
+    const tailDraggedDeck = buildGridDeck([...mainPlan, '无垢预幻视'], [...extraPlan, '纳祭魔阿尼玛']);
+    const tailDiag = evaluateDeckDiagnostics(tailDraggedDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(tailDiag.risks.length, 0, 'single crisp newly-dragged tail card in MD editor must not false-alarm');
+
+    // 3. YGOPro descending-level screenshot (Monster Lv11 -> Lv8 -> Lv4 -> Lv3 -> Lv1, Link-4 -> Link-2 -> Link-1) -> 0 false positives!
+    const ygoproMain = [
+        '尼比鲁', '尼比鲁', '黏菖蒲螳螂', '超魔剑士', '超魔剑士', '超魔剑士',
+        '软绵雀精', '软绵雀精', '软绵雀精', '蜂兰蝎', '蜂兰蝎', '蜂兰蝎', '屋敷童子', '屋敷童子',
+        '小丑与锁鸟', '小丑与锁鸟', '土瓶草蟾蜍', '土瓶草蟾蜍',
+        ...mainPlan.slice(18),
+    ];
+    const ygoproExtra = [...extraPlan].reverse();
+    const ygoproDeck = buildGridDeck(ygoproMain, ygoproExtra);
+    const ygoproDiag = evaluateDeckDiagnostics(ygoproDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(ygoproDiag.risks.length, 0, 'YGOPro descending-level deck must not trigger MD sort warnings');
+
+    // 4. Real-world interior misrecognitions:
+    // - Slot 14 (2nd Nibiru Lv11, before Ritual Lv8) misrecognized as '变形斗士打火机' (Lv3, dist=68) with runner-up '尼比鲁' (dist=79 -> gap=11 > 6 so flagged with suggestion!)
+    // - Slot 18 (1st Normal Spell) misrecognized as '禁忌的圣衣' (Quick-Play Spell, dist=52)
+    // - Extra Slot 3 (Synchro Lv10 '鲜花之女男爵', between Synchro Lv4 and Xyz Rank 4) misrecognized as '防火墙龙' (Link-4, dist=70)
+    const misrecDeck = buildGridDeck(mainPlan, extraPlan);
+    misrecDeck[14].matches = [
+        { id: 39991, name: '变形斗士打火机', distance: 68, cardType: 'standard', dbHash: '' },
+        { id: 14741, name: '尼比鲁', distance: 79, cardType: 'standard', dbHash: '' },
+    ];
+    misrecDeck[18].matches = [
+        { id: 39992, name: '禁忌的圣衣', distance: 52, cardType: 'standard', dbHash: '' },
+    ];
+    const extraSlot3Idx = mainPlan.length + 3;
+    misrecDeck[extraSlot3Idx].matches = [
+        { id: 13082, name: '防火墙龙', distance: 70, cardType: 'standard', dbHash: '' },
+    ];
+
+    const misrecDiag = evaluateDeckDiagnostics(misrecDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    const sortRisk = misrecDiag.risks.find((r) => r.category === 'sort_order_outlier');
+    assert.ok(sortRisk, 'must report sort_order_outlier risk item');
+    assert.deepEqual(sortRisk.cardIndices, [14, 18, extraSlot3Idx]);
+    assert.equal(misrecDiag.cardSeverity.get(14), 'high');
+    assert.equal(misrecDiag.cardSeverity.get(18), 'medium');
+    assert.equal(misrecDiag.cardSeverity.get(extraSlot3Idx), 'high');
+    const slot14Anomaly = misrecDiag.cardAnomalies.get(14)?.find((a) => a.code === 'sort_order_outlier');
+    assert.equal(slot14Anomaly?.suggestedName, '尼比鲁', 'must surface fitting runner-up candidate as suggestion');
+
+    // 5. Near-tie auto-refinement: blurry slot 6 (between Lv3 '蜂兰蝎' and Lv3 '屋敷童子') has Top-1 '霸王之逆鳞' (Trap, dist=66) vs Top-2 '屋敷童子' (Lv3 Effect, dist=70, gap=4 <= 6)
+    const nearTieDeck = buildGridDeck(mainPlan, extraPlan);
+    nearTieDeck[6].matches = [
+        { id: 39993, name: '霸王之逆鳞', distance: 66, cardType: 'standard', dbHash: '' },
+        { id: 13587, name: '屋敷童子', distance: 70, cardType: 'standard', dbHash: '' },
+    ];
+    const refinedRes = autoRefineRecognizedCardsByMdSort(nearTieDeck, infoMap);
+    assert.deepEqual(refinedRes.refinedIndices, [6]);
+    assert.equal(refinedRes.cards[6].selectedMatchIndex, 1);
+    const postRefineDiag = evaluateDeckDiagnostics(refinedRes.cards, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(postRefineDiag.risks.length, 0);
+});

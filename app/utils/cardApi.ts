@@ -211,14 +211,9 @@ export function getCardBadges(info: CardInfo, locale: Locale): string[] {
   } else {
     // Spell or Trap
     const typeName = localizeTerm(info.card_type, locale);
-    if (info.monster_type_line) {
-      // e.g. "Quick-Play" for spell property
-      const prop = info.monster_type_line.trim();
-      if (prop && prop !== 'Normal') {
-        badges.push(`${typeName}/${localizeTerm(prop, locale)}`);
-      } else {
-        badges.push(typeName);
-      }
+    const rawProp = (info.property || info.monster_type_line || '').trim();
+    if (rawProp && rawProp !== 'Normal') {
+      badges.push(`${typeName}/${localizeTerm(rawProp, locale)}`);
     } else {
       badges.push(typeName);
     }
@@ -237,6 +232,7 @@ function buildCardInfo(apiCard: any, zhName: string): CardInfo {
   return {
     password: apiCard.password,
     card_type: apiCard.card_type,
+    property: apiCard.property,
     monster_type_line: apiCard.monster_type_line,
     attribute: apiCard.attribute,
     level: apiCard.level,

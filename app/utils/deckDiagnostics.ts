@@ -9,6 +9,7 @@ export type CardAnomalyCode =
     | 'box_outlier'
     | 'zone_mismatch_extra_in_main'
     | 'zone_mismatch_main_in_extra'
+    | 'sort_order_outlier'
     | 'over_three_copies'
     | 'md_forbidden'
     | 'md_limit_exceeded'
@@ -20,14 +21,16 @@ export interface CardAnomaly {
     limit?: number;
     copies?: number;
     distance?: number;
+    suggestedName?: string;
 }
 
 export type DeckRiskCategory =
     | 'extra_over_15'
     | 'main_over_60'
     | 'main_under_40'
-    | 'over_three_copies'
     | 'spatial_or_box_outlier'
+    | 'sort_order_outlier'
+    | 'over_three_copies'
     | 'md_forbidden'
     | 'md_limit_exceeded'
     | 'low_confidence';
@@ -73,6 +76,374 @@ function median(values: number[]): number {
         : sorted[mid];
 }
 
+type MdSortTuple = [number, number, number];
+
+const MD_SPELL_SUBTYPE_ORDER: Record<string, number> = {
+    Normal: 1,
+    Equip: 2,
+    Field: 3,
+    Ritual: 4,
+    Continuous: 5,
+    'Quick-Play': 6,
+};
+
+const MD_TRAP_SUBTYPE_ORDER: Record<string, number> = {
+    Normal: 1,
+    Counter: 2,
+    Continuous: 3,
+};
+
+export function getMdSortKey(
+    info: CardInfo | undefined | null,
+    zone: 'main' | 'extra'
+): MdSortTuple | null {
+    if (!info) return null;
+    if (zone === 'main') {
+        if (isExtraCardInfo(info)) return null;
+        if (info.card_type === 'Monster') {
+            if (typeof info.level !== 'number' || info.level <= 0) return null;
+            const line = info.monster_type_line || '';
+            const sub = line.includes('Ritual')
+                ? 3
+                : line.includes('Normal') && !line.includes('Effect')
+                  ? 1
+                  : 2;
+            return [1, sub, info.level];
+        }
+        if (info.card_type === 'Spell') {
+            const prop = (info.property || info.monster_type_line || '').trim();
+            const sub = MD_SPELL_SUBTYPE_ORDER[prop];
+            return sub ? [2, sub, 0] : null;
+        }
+        if (info.card_type === 'Trap') {
+            const prop = (info.property || info.monster_type_line || '').trim();
+            const sub = MD_TRAP_SUBTYPE_ORDER[prop];
+            return sub ? [3, sub, 0] : null;
+        }
+        return null;
+    }
+
+    if (!isExtraCardInfo(info)) return null;
+    const line = info.monster_type_line || '';
+    if (line.includes('Fusion')) {
+        return typeof info.level === 'number' && info.level > 0 ? [1, 1, info.level] : null;
+    }
+    if (line.includes('Synchro')) {
+        return typeof info.level === 'number' && info.level > 0 ? [2, 1, info.level] : null;
+    }
+    if (line.includes('Xyz')) {
+        return typeof info.rank === 'number' && info.rank >= 0 ? [3, 1, info.rank] : null;
+    }
+    if (line.includes('Link')) {
+        return Array.isArray(info.link_arrows) && info.link_arrows.length > 0
+            ? [4, 1, info.link_arrows.length]
+            : null;
+    }
+    return null;
+}
+
+function compareMdSortTuple(a: MdSortTuple, b: MdSortTuple): number {
+    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+interface GridEntryItem {
+    card: RecognizedCard;
+    idx: number;
+    w: number;
+    h: number;
+    area: number;
+    cx: number;
+    cy: number;
+}
+
+interface MdSortOutlierHit {
+    idx: number;
+    zone: 'main' | 'extra';
+    isTailSlot: boolean;
+    leftKey: MdSortTuple | null;
+    rightKey: MdSortTuple | null;
+}
+
+function clusterVisualGridRows(gridEntries: GridEntryItem[]): GridEntryItem[][] {
+    if (gridEntries.length === 0) return [];
+    const medH = median(gridEntries.map((e) => e.h));
+    const rowTolerance = Math.max(8, medH * 0.55);
+    const sortedByY = [...gridEntries].sort((a, b) => a.cy - b.cy);
+
+    const rows: GridEntryItem[][] = [];
+    for (const item of sortedByY) {
+        const lastRow = rows[rows.length - 1];
+        if (!lastRow) {
+            rows.push([item]);
+        } else {
+            const rowAvgY = lastRow.reduce((sum, r) => sum + r.cy, 0) / lastRow.length;
+            if (Math.abs(item.cy - rowAvgY) <= rowTolerance) {
+                lastRow.push(item);
+            } else {
+                rows.push([item]);
+            }
+        }
+    }
+    for (const row of rows) {
+        row.sort((a, b) => a.cx - b.cx);
+    }
+    return rows;
+}
+
+function analyzeZoneMdSortOutliers(
+    rawSeq: GridEntryItem[],
+    zone: 'main' | 'extra',
+    cardInfoMap: Record<string, CardInfo>,
+    copyCountsByName: ReadonlyMap<string, number>,
+    mainConfirmedMdSorted: boolean
+): { isMdSorted: boolean; outliers: MdSortOutlierHit[] } {
+    if (rawSeq.length === 0) return { isMdSorted: false, outliers: [] };
+
+    const validSeq: {
+        entry: GridEntryItem;
+        key: MdSortTuple;
+        weight: number;
+    }[] = [];
+
+    for (const entry of rawSeq) {
+        const match = entry.card.matches[entry.card.selectedMatchIndex];
+        const info = match ? cardInfoMap[match.name] : undefined;
+        const key = getMdSortKey(info, zone);
+        if (!key) continue;
+        const dist = typeof match?.distance === 'number' && match.distance > 0 ? match.distance : 45;
+        const copies = match ? copyCountsByName.get(match.name) || 1 : 1;
+        // Fractional tie-breaker << 1.0: strictly maximizes LNDS length first, breaking 1-vs-1 ties in favor of multi-copy & crisp-distance cards
+        const weight =
+            1 +
+            (copies >= 2 ? 0.0008 : 0) +
+            Math.max(0, 100 - Math.min(100, dist)) * 0.000005;
+        validSeq.push({ entry, key, weight });
+    }
+
+    if (validSeq.length / rawSeq.length < 0.85) {
+        return { isMdSorted: false, outliers: [] };
+    }
+    const minLen = zone === 'main' ? 20 : mainConfirmedMdSorted ? 6 : 8;
+    if (validSeq.length < minLen) {
+        return { isMdSorted: false, outliers: [] };
+    }
+
+    // Reject YGOPro / descending-level screenshots where within-category levels/links descend (e.g. Lv10 -> Lv1, Link-4 -> Link-1)
+    let levelAscPairs = 0;
+    let levelDescPairs = 0;
+    for (let i = 0; i < validSeq.length - 1; i++) {
+        const a = validSeq[i].key;
+        const b = validSeq[i + 1].key;
+        if (a[0] === b[0] && a[1] === b[1] && a[2] !== b[2]) {
+            if (a[2] < b[2]) levelAscPairs++;
+            else levelDescPairs++;
+        }
+    }
+    if (levelDescPairs > levelAscPairs && levelDescPairs >= 2) {
+        return { isMdSorted: false, outliers: [] };
+    }
+
+    // Weighted Longest Non-Decreasing Subsequence (O(n^2), n <= 60)
+    const n = validSeq.length;
+    const dp = new Float64Array(n);
+    const prev = new Int32Array(n).fill(-1);
+    let bestEnd = 0;
+
+    for (let i = 0; i < n; i++) {
+        dp[i] = validSeq[i].weight;
+        for (let j = 0; j < i; j++) {
+            if (compareMdSortTuple(validSeq[j].key, validSeq[i].key) <= 0) {
+                const candidate = dp[j] + validSeq[i].weight;
+                if (candidate > dp[i]) {
+                    dp[i] = candidate;
+                    prev[i] = j;
+                }
+            }
+        }
+        if (dp[i] > dp[bestEnd]) {
+            bestEnd = i;
+        }
+    }
+
+    const lndsPositions = new Set<number>();
+    for (let cur = bestEnd; cur !== -1; cur = prev[cur]) {
+        lndsPositions.add(cur);
+    }
+
+    const lndsCount = lndsPositions.size;
+    const outlierPositions: number[] = [];
+    for (let i = 0; i < n; i++) {
+        if (!lndsPositions.has(i)) outlierPositions.push(i);
+    }
+
+    const distinctBuckets = new Set(
+        [...lndsPositions].map((pos) => validSeq[pos].key.join(':'))
+    ).size;
+
+    const minRatio = zone === 'main' ? 0.88 : 0.84;
+    const maxOutliers = zone === 'main' ? 4 : 2;
+    const minDistinct = zone === 'main' ? 3 : 2;
+
+    if (
+        lndsCount / n < minRatio ||
+        outlierPositions.length > maxOutliers ||
+        distinctBuckets < minDistinct
+    ) {
+        return { isMdSorted: false, outliers: [] };
+    }
+
+    const outliers: MdSortOutlierHit[] = outlierPositions.map((pos) => {
+        let leftKey: MdSortTuple | null = null;
+        for (let q = pos - 1; q >= 0; q--) {
+            if (lndsPositions.has(q)) {
+                leftKey = validSeq[q].key;
+                break;
+            }
+        }
+        let rightKey: MdSortTuple | null = null;
+        for (let q = pos + 1; q < n; q++) {
+            if (lndsPositions.has(q)) {
+                rightKey = validSeq[q].key;
+                break;
+            }
+        }
+        return {
+            idx: validSeq[pos].entry.idx,
+            zone,
+            isTailSlot: pos === n - 1,
+            leftKey,
+            rightKey,
+        };
+    });
+
+    return { isMdSorted: true, outliers };
+}
+
+function fitsMdSortBounds(
+    key: MdSortTuple,
+    leftKey: MdSortTuple | null,
+    rightKey: MdSortTuple | null
+): boolean {
+    if (leftKey && compareMdSortTuple(leftKey, key) > 0) return false;
+    if (rightKey && compareMdSortTuple(key, rightKey) > 0) return false;
+    return true;
+}
+
+/**
+ * 在已确认符合 Master Duel 默认卡组排序的截图中：
+ * 若某张模糊卡片的首选匹配违反排序位置（且距离 >= 58），而 Top-2/Top-3 备选与首选汉明距离极近（<= 6）
+ * 且恰好契合左右邻卡的排序区间，则自动晋升该备选匹配。
+ */
+export function autoRefineRecognizedCardsByMdSort(
+    recognizedCards: RecognizedCard[],
+    cardInfoMap: Record<string, CardInfo>
+): { cards: RecognizedCard[]; refinedIndices: number[] } {
+    const validBoxEntries: GridEntryItem[] = recognizedCards
+        .map((card, idx) => {
+            const w = card.box.x2 - card.box.x1;
+            const h = card.box.y2 - card.box.y1;
+            return {
+                card,
+                idx,
+                w,
+                h,
+                area: w * h,
+                cx: (card.box.x1 + card.box.x2) / 2,
+                cy: (card.box.y1 + card.box.y2) / 2,
+            };
+        })
+        .filter((e) => e.w > 4 && e.h > 4);
+
+    if (validBoxEntries.length < 25) {
+        return { cards: recognizedCards, refinedIndices: [] };
+    }
+
+    const medArea = median(validBoxEntries.map((e) => e.area));
+    const gridEntries =
+        medArea > 0
+            ? validBoxEntries.filter(
+                  (e) => e.card.isEdited || (e.area <= medArea * 1.85 && e.area >= medArea * 0.48)
+              )
+            : validBoxEntries;
+
+    const rows = clusterVisualGridRows(gridEntries);
+    if (rows.length < 3) {
+        return { cards: recognizedCards, refinedIndices: [] };
+    }
+
+    const rowStats = rows.map((row) => {
+        let mCnt = 0;
+        let eCnt = 0;
+        for (const item of row) {
+            const m = item.card.matches[item.card.selectedMatchIndex];
+            if (isExtraCardInfo(m ? cardInfoMap[m.name] : undefined)) eCnt++;
+            else mCnt++;
+        }
+        return { mCnt, eCnt };
+    });
+
+    const mainSeq: GridEntryItem[] = [];
+    const extraSeq: GridEntryItem[] = [];
+    rows.forEach((row, rIdx) => {
+        const hasMainAbove = rowStats.slice(0, rIdx).some((s) => s.mCnt >= 4);
+        const isExtraRow = hasMainAbove && rowStats[rIdx].eCnt > rowStats[rIdx].mCnt;
+        if (isExtraRow) extraSeq.push(...row);
+        else mainSeq.push(...row);
+    });
+
+    const copyCounts = new Map<string, number>();
+    for (const c of recognizedCards) {
+        const m = c.matches[c.selectedMatchIndex];
+        if (m) copyCounts.set(m.name, (copyCounts.get(m.name) || 0) + 1);
+    }
+
+    const mainAnalysis = analyzeZoneMdSortOutliers(mainSeq, 'main', cardInfoMap, copyCounts, false);
+    const extraAnalysis = analyzeZoneMdSortOutliers(
+        extraSeq,
+        'extra',
+        cardInfoMap,
+        copyCounts,
+        mainAnalysis.isMdSorted
+    );
+    const allOutliers = [...mainAnalysis.outliers, ...extraAnalysis.outliers];
+    if (allOutliers.length === 0) {
+        return { cards: recognizedCards, refinedIndices: [] };
+    }
+
+    let nextCards: RecognizedCard[] | null = null;
+    const refinedIndices: number[] = [];
+
+    for (const hit of allOutliers) {
+        if (hit.isTailSlot) continue;
+        const card = recognizedCards[hit.idx];
+        if (!card || card.isEdited || card.selectedMatchIndex !== 0) continue;
+        const top = card.matches[0];
+        if (!top || typeof top.distance !== 'number' || top.distance < 58) continue;
+
+        for (let altIdx = 1; altIdx < card.matches.length; altIdx++) {
+            const alt = card.matches[altIdx];
+            if (!alt || typeof alt.distance !== 'number') continue;
+            if (alt.distance - top.distance > 6 || alt.distance > 84) continue;
+            const altInfo = cardInfoMap[alt.name];
+            const altKey = getMdSortKey(altInfo, hit.zone);
+            if (altKey && fitsMdSortBounds(altKey, hit.leftKey, hit.rightKey)) {
+                if (!nextCards) nextCards = [...recognizedCards];
+                nextCards[hit.idx] = {
+                    ...card,
+                    selectedMatchIndex: altIdx,
+                };
+                refinedIndices.push(hit.idx);
+                break;
+            }
+        }
+    }
+
+    return {
+        cards: nextCards || recognizedCards,
+        refinedIndices,
+    };
+}
+
 function maxSeverity(list: CardAnomaly[]): AnomalySeverity | undefined {
     if (list.length === 0) return undefined;
     return list.some((a) => a.severity === 'high') ? 'high' : 'medium';
@@ -89,6 +460,12 @@ export function formatCardAnomalyMessage(
             return t('deckRisk.cardBannerExtraInMain');
         case 'zone_mismatch_main_in_extra':
             return t('deckRisk.cardBannerMainInExtra');
+        case 'sort_order_outlier':
+            return anomaly.suggestedName
+                ? t('deckRisk.cardBannerSortOutlierSuggest', {
+                      suggestion: anomaly.suggestedName,
+                  })
+                : t('deckRisk.cardBannerSortOutlier');
         case 'over_three_copies':
             return t('deckRisk.cardBannerOverThree', { copies: anomaly.copies ?? 4 });
         case 'md_forbidden':
@@ -184,17 +561,26 @@ export function evaluateDeckDiagnostics(
         }
     });
 
-    // 1. Image-specific geometric & pHash heuristics
+    // 1. Image-specific geometric, Master Duel deterministic sort-order & pHash heuristics
     const boxOutlierIndices = new Set<number>();
     const spatialMismatchIndices: number[] = [];
+    const sortOutlierIndices: number[] = [];
     const lowConfIndices: number[] = [];
 
     if (sourceType === 'image') {
-        const validBoxEntries = recognizedCards
+        const validBoxEntries: GridEntryItem[] = recognizedCards
             .map((card, idx) => {
                 const w = card.box.x2 - card.box.x1;
                 const h = card.box.y2 - card.box.y1;
-                return { card, idx, w, h, area: w * h, cy: (card.box.y1 + card.box.y2) / 2 };
+                return {
+                    card,
+                    idx,
+                    w,
+                    h,
+                    area: w * h,
+                    cx: (card.box.x1 + card.box.x2) / 2,
+                    cy: (card.box.y1 + card.box.y2) / 2,
+                };
             })
             .filter((e) => e.w > 4 && e.h > 4);
 
@@ -215,32 +601,14 @@ export function evaluateDeckDiagnostics(
             }
         }
 
-        // 1b. Row-zone vs card-type conflict (Main Deck row containing Extra monster or vice versa)
+        // 1b. Row-zone vs card-type conflict + 1c. Master Duel deterministic sort-order outlier check
         const gridEntries = validBoxEntries.filter((e) => !boxOutlierIndices.has(e.idx));
         if (
             gridEntries.length >= 25 &&
             recognizedCards.length > 0 &&
             infoLoadedCount / recognizedCards.length >= 0.9
         ) {
-            const medH = median(gridEntries.map((e) => e.h));
-            const rowTolerance = Math.max(8, medH * 0.55);
-            const sortedByY = [...gridEntries].sort((a, b) => a.cy - b.cy);
-
-            const rows: (typeof gridEntries)[] = [];
-            for (const item of sortedByY) {
-                const lastRow = rows[rows.length - 1];
-                if (!lastRow) {
-                    rows.push([item]);
-                } else {
-                    const rowAvgY =
-                        lastRow.reduce((sum, r) => sum + r.cy, 0) / lastRow.length;
-                    if (Math.abs(item.cy - rowAvgY) <= rowTolerance) {
-                        lastRow.push(item);
-                    } else {
-                        rows.push([item]);
-                    }
-                }
-            }
+            const rows = clusterVisualGridRows(gridEntries);
 
             if (rows.length >= 3) {
                 const rowStats = rows.map((row) => {
@@ -254,6 +622,8 @@ export function evaluateDeckDiagnostics(
                     }
                     return { mCnt, eCnt, total: row.length };
                 });
+
+                const spatialMismatchSet = new Set<number>();
 
                 rows.forEach((row, rIdx) => {
                     const stat = rowStats[rIdx];
@@ -278,6 +648,7 @@ export function evaluateDeckDiagnostics(
                             const info = match ? cardInfoMap[match.name] : undefined;
                             if (isExtraCardInfo(info)) {
                                 spatialMismatchIndices.push(item.idx);
+                                spatialMismatchSet.add(item.idx);
                                 pushAnomaly(item.idx, {
                                     code: 'zone_mismatch_extra_in_main',
                                     severity: 'high',
@@ -300,6 +671,7 @@ export function evaluateDeckDiagnostics(
                             const info = match ? cardInfoMap[match.name] : undefined;
                             if (info && !isExtraCardInfo(info)) {
                                 spatialMismatchIndices.push(item.idx);
+                                spatialMismatchSet.add(item.idx);
                                 pushAnomaly(item.idx, {
                                     code: 'zone_mismatch_main_in_extra',
                                     severity: 'high',
@@ -308,6 +680,84 @@ export function evaluateDeckDiagnostics(
                         }
                     }
                 });
+
+                // 1c. Master Duel deterministic sort-order check (auto-activates only when grid exhibits MD sort signature)
+                const mainGridSeq: GridEntryItem[] = [];
+                const extraGridSeq: GridEntryItem[] = [];
+                rows.forEach((row, rIdx) => {
+                    const hasMainAbove = rowStats.slice(0, rIdx).some((s) => s.mCnt >= 4);
+                    const isExtraRow = hasMainAbove && rowStats[rIdx].eCnt > rowStats[rIdx].mCnt;
+                    for (const item of row) {
+                        if (spatialMismatchSet.has(item.idx)) continue;
+                        if (isExtraRow) extraGridSeq.push(item);
+                        else mainGridSeq.push(item);
+                    }
+                });
+
+                const copyCountsByName = new Map<string, number>();
+                for (const c of recognizedCards) {
+                    const m = c.matches[c.selectedMatchIndex];
+                    if (m) {
+                        copyCountsByName.set(m.name, (copyCountsByName.get(m.name) || 0) + 1);
+                    }
+                }
+
+                const mainSortRes = analyzeZoneMdSortOutliers(
+                    mainGridSeq,
+                    'main',
+                    cardInfoMap,
+                    copyCountsByName,
+                    false
+                );
+                const extraSortRes = analyzeZoneMdSortOutliers(
+                    extraGridSeq,
+                    'extra',
+                    cardInfoMap,
+                    copyCountsByName,
+                    mainSortRes.isMdSorted
+                );
+
+                for (const hit of [...mainSortRes.outliers, ...extraSortRes.outliers]) {
+                    const card = recognizedCards[hit.idx];
+                    if (!card || card.isEdited) continue;
+                    const selected = card.matches[card.selectedMatchIndex];
+                    const dist = typeof selected?.distance === 'number' ? selected.distance : 0;
+
+                    // Exempt a single crisp (dist < 60) tail card newly dragged onto the end of Main/Extra in MD Deck Editor before saving/sorting
+                    if (hit.isTailSlot && dist > 0 && dist < 60) {
+                        continue;
+                    }
+
+                    let suggestedName: string | undefined;
+                    if (selected) {
+                        for (let altIdx = 0; altIdx < card.matches.length; altIdx++) {
+                            if (altIdx === card.selectedMatchIndex) continue;
+                            const alt = card.matches[altIdx];
+                            if (!alt || alt.name === selected.name) continue;
+                            if (
+                                typeof alt.distance === 'number' &&
+                                dist > 0 &&
+                                alt.distance - dist > 18
+                            ) {
+                                continue;
+                            }
+                            const altInfo = cardInfoMap[alt.name];
+                            const altKey = getMdSortKey(altInfo, hit.zone);
+                            if (altKey && fitsMdSortBounds(altKey, hit.leftKey, hit.rightKey)) {
+                                suggestedName = getLocalizedCardName(altInfo, alt.name, locale);
+                                break;
+                            }
+                        }
+                    }
+
+                    sortOutlierIndices.push(hit.idx);
+                    pushAnomaly(hit.idx, {
+                        code: 'sort_order_outlier',
+                        severity: dist >= 65 ? 'high' : 'medium',
+                        distance: dist || undefined,
+                        suggestedName,
+                    });
+                }
             }
         }
 
@@ -461,6 +911,28 @@ export function evaluateDeckDiagnostics(
         });
     }
 
+    const sortOutlierSet = new Set<number>(sortOutlierIndices);
+    if (sortOutlierIndices.length > 0) {
+        const indices = [...sortOutlierSet].sort((a, b) => a - b);
+        const names = indices.map((idx) => {
+            const m = recognizedCards[idx]?.matches[recognizedCards[idx].selectedMatchIndex];
+            return m ? getLocalizedCardName(cardInfoMap[m.name], m.name, locale) : `#${idx + 1}`;
+        });
+        const hasHighSort = indices.some((idx) =>
+            (cardAnomalies.get(idx) || []).some(
+                (a) => a.code === 'sort_order_outlier' && a.severity === 'high'
+            )
+        );
+        risks.push({
+            id: 'sort_order_outlier',
+            category: 'sort_order_outlier',
+            severity: hasHighSort ? 'high' : 'medium',
+            count: indices.length,
+            cardIndices: indices,
+            cardNames: [...new Set(names)],
+        });
+    }
+
     if (overThreeItems.length > 0) {
         risks.push({
             id: 'over_three_copies',
@@ -491,8 +963,10 @@ export function evaluateDeckDiagnostics(
         });
     }
 
-    // Exclude indices already reported in spatialSet so we don't double-report the same card
-    const pureLowConfIndices = lowConfIndices.filter((idx) => !spatialSet.has(idx));
+    // Exclude indices already reported in spatialSet or sortOutlierSet so we don't double-report the same card
+    const pureLowConfIndices = lowConfIndices.filter(
+        (idx) => !spatialSet.has(idx) && !sortOutlierSet.has(idx)
+    );
     if (pureLowConfIndices.length > 0) {
         const names = pureLowConfIndices.map((idx) => {
             const m = recognizedCards[idx]?.matches[recognizedCards[idx].selectedMatchIndex];

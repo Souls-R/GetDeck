@@ -34,6 +34,7 @@ export interface CardHashEntry {
 export interface CardInfo {
   password: number;
   card_type: string;
+  property?: string;
   monster_type_line?: string;
   attribute?: string;
   level?: number;

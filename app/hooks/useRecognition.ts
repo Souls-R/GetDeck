@@ -15,6 +15,7 @@ import {
 } from '../utils/recognition';
 import { getCardImageUrl } from '../config';
 import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo, ensureCardInfoCacheHydrated } from '../utils/cardApi';
+import { autoRefineRecognizedCardsByMdSort } from '../utils/deckDiagnostics';
 import { getRecognitionRuntime, subscribeRuntime, type Runtime } from '../utils/recognitionRuntime';
 import { isPageHidden, shouldSkipIdleWarmup, waitUntilPageVisible } from '../utils/browserSafe';
 
@@ -396,7 +397,17 @@ export function useRecognition(): UseRecognitionReturn {
 
             if (altEntries.size > 0) {
                 void fetchCardInfoBatch(Array.from(altEntries.values()))
-                    .then(() => setCardInfoVersion(v => v + 1))
+                    .then(() => {
+                        setRecognizedCards((prev) => {
+                            if (prev.length !== finalResults.length) return prev;
+                            const { cards: refined, refinedIndices } = autoRefineRecognizedCardsByMdSort(
+                                prev,
+                                globalCardInfoCache
+                            );
+                            return refinedIndices.length > 0 ? refined : prev;
+                        });
+                        setCardInfoVersion((v) => v + 1);
+                    })
                     .catch(() => {});
             }
 

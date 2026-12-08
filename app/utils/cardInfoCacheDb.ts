@@ -18,7 +18,7 @@ const DB_VERSION = 1;
 const STORE_META = 'meta';
 const STORE_CARDS = 'cards';
 const META_VERSION_KEY = 'card_data_hash';
-const CACHE_SCHEMA_REV = 'v2';
+const CACHE_SCHEMA_REV = 'v3';
 const MAX_PERSISTED_CARDS = 5000;
 
 function toStampedHash(versionHash: string): string {

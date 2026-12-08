@@ -55,6 +55,11 @@ export default function DeckRiskModal({
                     title: t('deckRisk.spatialOutlierTitle', { count, names }),
                     desc: t('deckRisk.spatialOutlierDesc'),
                 };
+            case 'sort_order_outlier':
+                return {
+                    title: t('deckRisk.sortOutlierTitle', { count, names }),
+                    desc: t('deckRisk.sortOutlierDesc'),
+                };
             case 'over_three_copies':
                 return {
                     title: t('deckRisk.overThreeTitle', { names }),
