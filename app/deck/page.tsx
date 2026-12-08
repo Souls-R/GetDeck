@@ -347,7 +347,7 @@ function DeckContent() {
         setLoading(true);
         setError(null);
 
-        fetchApi(getDeckDetailApiPath(normalizedCode))
+        fetchApi(getDeckDetailApiPath(normalizedCode), { cache: 'no-store' })
             .then((res) => {
                 if (!res.ok) throw new Error(t('deck.deckNotFound'));
                 return res.json();
