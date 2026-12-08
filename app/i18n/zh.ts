@@ -97,6 +97,8 @@ const zh = {
     confirmDelete: '确定?',
     confirmDeleteDesc: '确定要删除这张卡片吗？',
     editTip: '下滑到卡组底端可添加卡片，点击某张卡片查看详情后可替换或删除',
+    pinnedStatus: '已锁定 · 再次点击解锁',
+    hoverPreviewStatus: '悬浮预览 · 点击卡片锁定',
   },
   share: {
     title: '分享卡组',

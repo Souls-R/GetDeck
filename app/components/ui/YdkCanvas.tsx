@@ -7,11 +7,22 @@ import { getCardThumbnailUrl, resolveFallbackCardImageUrl } from '../../config';
 interface YdkCanvasProps {
     recognizedCards: RecognizedCard[];
     selectedCardIndex: number;
+    hoveredCardIndex?: number;
+    isCardPinned?: boolean;
     onCardClick: (index: number) => void;
+    onCardHover?: (index: number) => void;
     isMobile?: boolean;
 }
 
-export default function YdkCanvas({ recognizedCards, selectedCardIndex, onCardClick, isMobile = false }: YdkCanvasProps) {
+export default function YdkCanvas({
+    recognizedCards,
+    selectedCardIndex,
+    hoveredCardIndex = -1,
+    isCardPinned = true,
+    onCardClick,
+    onCardHover,
+    isMobile = false,
+}: YdkCanvasProps) {
     const { t, locale } = useTranslation();
     // 分离主卡组和额外卡组
     const mainDeck: { card: RecognizedCard; index: number; baigeId?: number }[] = [];
@@ -105,13 +116,27 @@ export default function YdkCanvas({ recognizedCards, selectedCardIndex, onCardCl
         const match = item.card.matches[item.card.selectedMatchIndex];
         if (!match) return null;
         const isSelected = item.index === selectedCardIndex;
+        const isPinned = isSelected && isCardPinned;
+        const isHovered =
+            !isPinned &&
+            (item.index === hoveredCardIndex || (isSelected && !isCardPinned));
 
         return (
             <div
                 key={item.index}
+                onMouseEnter={() => {
+                    if (!isMobile) onCardHover?.(item.index);
+                }}
+                onMouseLeave={() => {
+                    if (!isMobile) onCardHover?.(-1);
+                }}
                 onClick={() => onCardClick(item.index)}
                 className={`relative cursor-pointer transition-all duration-150 ${
-                    isSelected ? 'ring-2 ring-[var(--primary)] scale-105 z-10' : 'hover:brightness-110'
+                    isPinned
+                        ? 'ring-2 ring-[var(--primary)] scale-105 z-10 shadow-md'
+                        : isHovered
+                          ? 'ring-2 ring-[var(--primary)]/70 brightness-105 z-10'
+                          : 'hover:brightness-110'
                 }`}
                 style={!isMobile && cardHeight ? { height: `${cardHeight}px` } : undefined}
             >

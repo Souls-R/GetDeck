@@ -99,6 +99,8 @@ const en: Translations = {
     confirmDelete: 'Sure?',
     confirmDeleteDesc: 'Are you sure?',
     editTip: 'Scroll to the bottom to add cards. Tap a card for details to replace or delete it.',
+    pinnedStatus: 'Locked · Click again to unlock',
+    hoverPreviewStatus: 'Hover preview · Click card to lock',
   },
   share: {
     title: 'Share Deck',

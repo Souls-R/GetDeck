@@ -6,9 +6,14 @@ interface CardCanvasProps {
     originalImage: HTMLImageElement | null;
     recognizedCards: RecognizedCard[];
     selectedCardIndex: number;
+    hoveredCardIndex?: number;
+    isCardPinned?: boolean;
     canvasRef: React.RefObject<HTMLCanvasElement | null>;
     containerRef: React.RefObject<HTMLDivElement | null>;
     onMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+    onMouseMove?: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+    onMouseUp?: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+    onMouseLeave?: () => void;
     onCardTap?: (index: number) => void;
     onZoomChange?: (isZoomed: boolean) => void;
     onBackgroundClick?: () => void;
@@ -19,9 +24,14 @@ export default function CardCanvas({
     originalImage,
     recognizedCards,
     selectedCardIndex,
+    hoveredCardIndex = -1,
+    isCardPinned = true,
     canvasRef,
     containerRef,
     onMouseDown,
+    onMouseMove,
+    onMouseUp,
+    onMouseLeave,
     onCardTap,
     onZoomChange,
     onBackgroundClick,
@@ -47,9 +57,11 @@ export default function CardCanvas({
         wasPinching: false  // 标记是否刚刚结束双指操作
     });
 
-    // PC端鼠标拖动状态
+    // PC端鼠标拖动状态（位移超过 5px 才进入平移拖拽，避免普通点击闪烁抓手光标）
     const mouseStateRef = useRef({
+        isPointerDown: false,
         isDragging: false,
+        startMousePos: { x: 0, y: 0 },
         lastMousePos: { x: 0, y: 0 }
     });
 
@@ -401,37 +413,49 @@ export default function CardCanvas({
 
     // PC端鼠标拖动开始
     const handlePanelMouseDown = useCallback((e: React.MouseEvent) => {
-        // 左键点击时启用拖动（无论是否缩放）
         if (e.button === 0) {
-            mouseStateRef.current.isDragging = true;
+            mouseStateRef.current.isPointerDown = true;
+            mouseStateRef.current.isDragging = false;
+            mouseStateRef.current.startMousePos = { x: e.clientX, y: e.clientY };
             mouseStateRef.current.lastMousePos = { x: e.clientX, y: e.clientY };
-            setIsPanDragging(true);
             e.preventDefault();
         }
     }, []);
 
     // PC端鼠标拖动移动
     const handlePanelMouseMove = useCallback((e: React.MouseEvent) => {
-        if (mouseStateRef.current.isDragging) {
-            const dx = e.clientX - mouseStateRef.current.lastMousePos.x;
-            const dy = e.clientY - mouseStateRef.current.lastMousePos.y;
+        if (!mouseStateRef.current.isPointerDown) return;
 
-            transformRef.current.x += dx;
-            transformRef.current.y += dy;
-
-            mouseStateRef.current.lastMousePos = { x: e.clientX, y: e.clientY };
-            updateTransform();
+        if (!mouseStateRef.current.isDragging) {
+            const totalMove = Math.hypot(
+                e.clientX - mouseStateRef.current.startMousePos.x,
+                e.clientY - mouseStateRef.current.startMousePos.y
+            );
+            if (totalMove < 5) return;
+            mouseStateRef.current.isDragging = true;
+            setIsPanDragging(true);
         }
+
+        const dx = e.clientX - mouseStateRef.current.lastMousePos.x;
+        const dy = e.clientY - mouseStateRef.current.lastMousePos.y;
+
+        transformRef.current.x += dx;
+        transformRef.current.y += dy;
+
+        mouseStateRef.current.lastMousePos = { x: e.clientX, y: e.clientY };
+        updateTransform();
     }, [updateTransform]);
 
     // PC端鼠标拖动结束
     const handlePanelMouseUp = useCallback(() => {
+        mouseStateRef.current.isPointerDown = false;
         mouseStateRef.current.isDragging = false;
         setIsPanDragging(false);
     }, []);
 
     // PC端鼠标离开
     const handlePanelMouseLeave = useCallback(() => {
+        mouseStateRef.current.isPointerDown = false;
         mouseStateRef.current.isDragging = false;
         setIsPanDragging(false);
     }, []);
@@ -469,7 +493,13 @@ export default function CardCanvas({
             {/* Canvas面板 */}
             <div
                 ref={panelRef}
-                className={`panel panel-elevated overflow-hidden relative ${!originalImage ? 'opacity-0 pointer-events-none' : ''} ${isPanDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                className={`panel panel-elevated overflow-hidden relative ${!originalImage ? 'opacity-0 pointer-events-none' : ''} ${
+                    isPanDragging
+                        ? 'cursor-grabbing'
+                        : hoveredCardIndex !== -1
+                          ? 'cursor-pointer'
+                          : 'cursor-grab'
+                }`}
                 style={{
                     touchAction: 'none',
                     willChange: 'transform'
@@ -484,6 +514,9 @@ export default function CardCanvas({
                 <canvas
                     ref={canvasRef}
                     onMouseDown={onMouseDown}
+                    onMouseMove={onMouseMove}
+                    onMouseUp={onMouseUp}
+                    onMouseLeave={onMouseLeave}
                     className="block"
                     style={{ opacity: originalImage ? 1 : 0 }}
                 />
@@ -497,7 +530,14 @@ export default function CardCanvas({
                     >
                         {recognizedCards.map((card, i) => {
                             const { box } = card;
+                            if (box.x1 === 0 && box.y1 === 0 && box.x2 === 0 && box.y2 === 0) {
+                                return null;
+                            }
                             const isSelected = i === selectedCardIndex;
+                            const isPinnedSelected = isSelected && isCardPinned;
+                            const isHovered =
+                                !isPinnedSelected &&
+                                (i === hoveredCardIndex || (isSelected && !isCardPinned));
                             const isIdentified = card.matches.length > 0;
 
                             // 计算缩放比例
@@ -510,24 +550,35 @@ export default function CardCanvas({
                             const width = (box.x2 - box.x1) * scaleX;
                             const height = (box.y2 - box.y1) * scaleY;
 
-                            // 根据状态设置样式
+                            // 根据状态设置样式（悬浮红/黄异常框时保留原有告警色并叠加白色外圈，绝不掩盖异常提示）
                             let strokeColor: string;
                             let strokeWidth: number;
                             let fillColor: string;
+                            let showOuterHoverHalo = false;
 
                             const anomaly = cardSeverity?.get(i);
-                            if (isSelected) {
+                            if (isPinnedSelected) {
                                 strokeColor = '#8b5cf6';
-                                strokeWidth = 2;
-                                fillColor = 'rgba(139, 92, 246, 0.15)';
+                                strokeWidth = 2.4;
+                                fillColor = 'rgba(139, 92, 246, 0.17)';
                             } else if (anomaly === 'high') {
-                                strokeColor = 'rgba(239, 68, 68, 0.95)';
-                                strokeWidth = 2;
-                                fillColor = 'rgba(239, 68, 68, 0.14)';
+                                strokeColor = 'rgba(239, 68, 68, 0.96)';
+                                strokeWidth = isHovered ? 2.3 : 2;
+                                fillColor = isHovered
+                                    ? 'rgba(239, 68, 68, 0.2)'
+                                    : 'rgba(239, 68, 68, 0.14)';
+                                showOuterHoverHalo = isHovered;
                             } else if (anomaly === 'medium') {
-                                strokeColor = 'rgba(245, 158, 11, 0.92)';
-                                strokeWidth = 1.8;
-                                fillColor = 'rgba(245, 158, 11, 0.12)';
+                                strokeColor = 'rgba(245, 158, 11, 0.95)';
+                                strokeWidth = isHovered ? 2.2 : 1.8;
+                                fillColor = isHovered
+                                    ? 'rgba(245, 158, 11, 0.18)'
+                                    : 'rgba(245, 158, 11, 0.12)';
+                                showOuterHoverHalo = isHovered;
+                            } else if (isHovered) {
+                                strokeColor = 'rgba(167, 139, 250, 0.95)';
+                                strokeWidth = 2;
+                                fillColor = 'rgba(139, 92, 246, 0.12)';
                             } else if (isIdentified) {
                                 strokeColor = 'rgba(16, 185, 129, 0.8)';
                                 strokeWidth = 1.5;
@@ -539,17 +590,31 @@ export default function CardCanvas({
                             }
 
                             return (
-                                <rect
-                                    key={i}
-                                    x={x}
-                                    y={y}
-                                    width={width}
-                                    height={height}
-                                    fill={fillColor}
-                                    stroke={strokeColor}
-                                    strokeWidth={strokeWidth}
-                                    vectorEffect="non-scaling-stroke"
-                                />
+                                <g key={i}>
+                                    {showOuterHoverHalo && (
+                                        <rect
+                                            x={x - 2}
+                                            y={y - 2}
+                                            width={width + 4}
+                                            height={height + 4}
+                                            rx={2}
+                                            fill="none"
+                                            stroke="rgba(255, 255, 255, 0.88)"
+                                            strokeWidth={1.3}
+                                            vectorEffect="non-scaling-stroke"
+                                        />
+                                    )}
+                                    <rect
+                                        x={x}
+                                        y={y}
+                                        width={width}
+                                        height={height}
+                                        fill={fillColor}
+                                        stroke={strokeColor}
+                                        strokeWidth={strokeWidth}
+                                        vectorEffect="non-scaling-stroke"
+                                    />
+                                </g>
                             );
                         })}
                     </svg>

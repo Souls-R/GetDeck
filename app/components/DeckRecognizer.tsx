@@ -7,7 +7,7 @@ import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
 import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword, buildCardInfoFromYgocdb } from '../utils/cardApi';
 import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
-import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
+import { useCanvasInteraction, HoverCardMeta } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
 import { extractArtworkDataUrlFromImage, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, MAX_HISTORY_ITEMS, DeckHistory } from '../utils/historyDb';
@@ -171,6 +171,15 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [showShareModal, setShowShareModal] = useState(false);
     const [showLowCountWarning, setShowLowCountWarning] = useState(false);
     const [dismissedNonMdImage, setDismissedNonMdImage] = useState<HTMLImageElement | null>(null);
+    const [isCardPinned, setIsCardPinned] = useState(false);
+    const [hoveredCanvasCardIndex, setHoveredCanvasCardIndex] = useState(-1);
+    const isCardPinnedRef = useRef(false);
+    const hoveredCanvasCardRef = useRef(-1);
+    const selectedCardIndexRef = useRef(selectedCardIndex);
+    selectedCardIndexRef.current = selectedCardIndex;
+    const isPointerInSidebarRef = useRef(false);
+    const hoverReturnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const hoverSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [riskModal, setRiskModal] = useState<{
         open: boolean;
         mode: 'code' | 'share';
@@ -279,26 +288,233 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         return dataUrl;
     }, [originalImage, recognizedCards, selectedCardIndex, selectedCardArtwork]);
 
-    const canvasInteraction = useCanvasInteraction({
-        originalImage,
-        recognizedCards,
-        selectedCardIndex,
-        onSelectCard: (index) => {
+    const clearHoverSwitchTimer = useCallback(() => {
+        if (hoverSwitchTimerRef.current !== null) {
+            clearTimeout(hoverSwitchTimerRef.current);
+            hoverSwitchTimerRef.current = null;
+        }
+    }, []);
+
+    const clearHoverReturnTimer = useCallback(() => {
+        if (hoverReturnTimerRef.current !== null) {
+            clearTimeout(hoverReturnTimerRef.current);
+            hoverReturnTimerRef.current = null;
+        }
+    }, []);
+
+    const resetHoverLockState = useCallback(() => {
+        clearHoverSwitchTimer();
+        clearHoverReturnTimer();
+        isCardPinnedRef.current = false;
+        hoveredCanvasCardRef.current = -1;
+        isPointerInSidebarRef.current = false;
+        setIsCardPinned(false);
+        setHoveredCanvasCardIndex(-1);
+    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
+
+    useEffect(() => {
+        return () => {
+            clearHoverSwitchTimer();
+            clearHoverReturnTimer();
+        };
+    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
+
+    const scheduleHoverReturnToList = useCallback(
+        (delayMs = 260) => {
+            clearHoverReturnTimer();
+            hoverReturnTimerRef.current = setTimeout(() => {
+                hoverReturnTimerRef.current = null;
+                if (
+                    !isCardPinnedRef.current &&
+                    !isPointerInSidebarRef.current &&
+                    hoveredCanvasCardRef.current === -1
+                ) {
+                    setSelectedCardIndex(-1);
+                }
+            }, delayMs);
+        },
+        [clearHoverReturnTimer, setSelectedCardIndex]
+    );
+
+    const updateArtworkPreview = useCallback((index: number, isPendulum: boolean) => {
+        if (!originalImage || index === -1) return;
+        const card = recognizedCards[index];
+        if (!card) return;
+        // Skip artwork for edited/added cards with no canvas position
+        if (card.box.x1 === 0 && card.box.y1 === 0 && card.box.x2 === 0 && card.box.y2 === 0) {
+            setSelectedCardArtwork(null);
+            return;
+        }
+
+        const cacheKey = `${index}-${card.box.x1}-${card.box.y1}-${card.box.x2}-${card.box.y2}-${isPendulum}`;
+        const cached = artworkCacheRef.current.get(cacheKey);
+        if (cached) {
+            setSelectedCardArtwork(cached);
+            return;
+        }
+
+        const cropConfig = isPendulum ? PENDULUM_CARD : STANDARD_CARD;
+        const dataUrl = extractArtworkDataUrlFromImage(originalImage, card.box, cropConfig);
+        artworkCacheRef.current.set(cacheKey, dataUrl);
+        setSelectedCardArtwork(dataUrl);
+    }, [originalImage, recognizedCards]);
+
+    const activateCardDetail = useCallback(
+        (index: number) => {
+            const card = recognizedCards[index];
+            if (!card) return;
+            const currentMatch = card.matches[card.selectedMatchIndex];
+            const isPendulumMatch = currentMatch?.cardType === 'pendulum';
+            setForcePendulumMode(isPendulumMatch);
+            updateArtworkPreview(index, isPendulumMatch);
+            void selectCard(index);
+        },
+        [recognizedCards, selectCard, updateArtworkPreview]
+    );
+
+    const handleCanvasCardHover = useCallback(
+        (index: number, meta?: HoverCardMeta) => {
+            if (isMobile || processingStage !== 'done') return;
+            hoveredCanvasCardRef.current = index;
+            setHoveredCanvasCardIndex(index);
+            clearHoverSwitchTimer();
+
+            if (index !== -1) {
+                clearHoverReturnTimer();
+                if (!isCardPinnedRef.current && selectedCardIndexRef.current !== index) {
+                    // 从列表首次指到卡片 0ms 瞬开；已有预览卡时对快速向右滑往 Sidebar 的经过卡做 170ms menu-aim 防误触，常规切卡 35ms 丝滑切换
+                    const dwellMs =
+                        selectedCardIndexRef.current === -1
+                            ? 0
+                            : meta?.movingTowardSidebar
+                              ? 170
+                              : 35;
+                    if (dwellMs === 0) {
+                        activateCardDetail(index);
+                    } else {
+                        hoverSwitchTimerRef.current = setTimeout(() => {
+                            hoverSwitchTimerRef.current = null;
+                            if (
+                                !isCardPinnedRef.current &&
+                                !isPointerInSidebarRef.current &&
+                                hoveredCanvasCardRef.current === index
+                            ) {
+                                activateCardDetail(index);
+                            }
+                        }, dwellMs);
+                    }
+                }
+            } else if (!isCardPinnedRef.current && selectedCardIndexRef.current !== -1) {
+                scheduleHoverReturnToList(260);
+            }
+        },
+        [
+            isMobile,
+            processingStage,
+            clearHoverSwitchTimer,
+            clearHoverReturnTimer,
+            activateCardDetail,
+            scheduleHoverReturnToList,
+        ]
+    );
+
+    const handleCanvasCardClick = useCallback(
+        (index: number) => {
+            clearHoverSwitchTimer();
+            clearHoverReturnTimer();
             if (index === -1) {
+                isCardPinnedRef.current = false;
+                setIsCardPinned(false);
                 setSelectedCardIndex(-1);
                 if (isMobile) {
                     setShowMobileDrawer(false);
                 }
+                return;
+            }
+
+            if (isMobile) {
+                activateCardDetail(index);
+                if (!showMobileDrawer) {
+                    setMobileDrawerViewMode('detail');
+                    setMobileDrawerEntryPoint('canvas');
+                    setShowMobileDrawer(true);
+                }
+                return;
+            }
+
+            // PC 端：已锁定在当前卡时再次点击同一张卡 -> 解锁回到自由悬浮模式；否则锁定到点击的卡片
+            if (isCardPinnedRef.current && selectedCardIndexRef.current === index) {
+                isCardPinnedRef.current = false;
+                setIsCardPinned(false);
+                if (hoveredCanvasCardRef.current === -1 && !isPointerInSidebarRef.current) {
+                    scheduleHoverReturnToList(260);
+                }
             } else {
-                handleCardSelectFromCanvas(index);
+                isCardPinnedRef.current = true;
+                setIsCardPinned(true);
+                activateCardDetail(index);
             }
         },
+        [
+            clearHoverSwitchTimer,
+            clearHoverReturnTimer,
+            setSelectedCardIndex,
+            isMobile,
+            activateCardDetail,
+            showMobileDrawer,
+            scheduleHoverReturnToList,
+        ]
+    );
+
+    const handleSidebarMouseEnter = useCallback(() => {
+        isPointerInSidebarRef.current = true;
+        clearHoverSwitchTimer();
+        clearHoverReturnTimer();
+    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
+
+    const handleSidebarMouseLeave = useCallback(() => {
+        isPointerInSidebarRef.current = false;
+        if (
+            !isCardPinnedRef.current &&
+            selectedCardIndexRef.current !== -1 &&
+            hoveredCanvasCardRef.current === -1
+        ) {
+            scheduleHoverReturnToList(260);
+        }
+    }, [scheduleHoverReturnToList]);
+
+    const handlePinCurrentCard = useCallback(() => {
+        clearHoverReturnTimer();
+        isCardPinnedRef.current = true;
+        setIsCardPinned(true);
+    }, [clearHoverReturnTimer]);
+
+    const handleTogglePin = useCallback(() => {
+        clearHoverReturnTimer();
+        const nextPinned = !isCardPinnedRef.current;
+        isCardPinnedRef.current = nextPinned;
+        setIsCardPinned(nextPinned);
+        if (!nextPinned && hoveredCanvasCardRef.current === -1 && !isPointerInSidebarRef.current) {
+            scheduleHoverReturnToList(260);
+        }
+    }, [clearHoverReturnTimer, scheduleHoverReturnToList]);
+
+    const canvasInteraction = useCanvasInteraction({
+        originalImage,
+        recognizedCards,
+        selectedCardIndex,
+        enableHover: !isMobile,
+        onHoverCard: handleCanvasCardHover,
+        onSelectCard: handleCanvasCardClick,
     });
 
     const {
         canvasRef,
         containerRef,
         handleMouseDown,
+        handleMouseMove,
+        handleMouseUp,
+        handleMouseLeave,
     } = canvasInteraction;
 
     const continueWithUploadedImage = useCallback(async (img: HTMLImageElement, skipAutoCrop = false) => {
@@ -327,6 +543,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         }
 
         artworkCacheRef.current.clear();
+        resetHoverLockState();
         resetState();
         clearInitError();
         setIsSampleSession(false);
@@ -354,7 +571,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             return;
         }
         await continueWithUploadedImage(img);
-    }, [resetState, clearInitError, isMobile, waitForInit, continueWithUploadedImage, t]);
+    }, [resetHoverLockState, resetState, clearInitError, isMobile, waitForInit, continueWithUploadedImage, t]);
 
     const handleTrySample = useCallback(async () => {
         if (isLoadingSample) return;
@@ -368,6 +585,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             });
 
             artworkCacheRef.current.clear();
+            resetHoverLockState();
             resetState();
             clearInitError();
             setIsSampleSession(true);
@@ -395,10 +613,11 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         } finally {
             setIsLoadingSample(false);
         }
-    }, [isLoadingSample, resetState, clearInitError, continueWithUploadedImage, t]);
+    }, [isLoadingSample, resetHoverLockState, resetState, clearInitError, continueWithUploadedImage, t]);
 
     // 处理 YDK 导入
     const handleYdkImport = useCallback(async (ydkText: string) => {
+        resetHoverLockState();
         resetState();
         setIsSampleSession(false);
         setSampleToastState('hidden');
@@ -490,7 +709,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             console.error('YDK 导入失败:', error);
             setProcessingStage('idle');
         }
-    }, [resetState, setProcessingStage, recognition, isMobile]);
+    }, [resetHoverLockState, resetState, setProcessingStage, recognition, isMobile]);
 
     useEffect(() => {
         const handlePaste = (e: ClipboardEvent) => {
@@ -584,6 +803,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
     // 加载历史记录
     const handleLoadHistory = useCallback((image: HTMLImageElement | null, history: DeckHistory) => {
+        resetHoverLockState();
         resetState();
         setIsSampleSession(false);
         setSampleToastState('hidden');
@@ -631,7 +851,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         if (history.deckCode) {
             setDeckCodeModal({ show: false, code: history.deckCode });
         }
-    }, [resetState, setOriginalImage, recognition, setProcessingStage]);
+    }, [resetHoverLockState, resetState, setOriginalImage, recognition, setProcessingStage]);
 
     // 全局拖拽支持
     const [isDragOver, setIsDragOver] = useState(false);
@@ -671,60 +891,55 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         };
     }, [handleFile]);
 
-    const updateArtworkPreview = useCallback((index: number, isPendulum: boolean) => {
-        if (!originalImage || index === -1) return;
-        const card = recognizedCards[index];
-        if (!card) return;
-        // Skip artwork for edited/added cards with no canvas position
-        if (card.box.x1 === 0 && card.box.y1 === 0 && card.box.x2 === 0 && card.box.y2 === 0) {
-            setSelectedCardArtwork(null);
-            return;
-        }
-
-        const cropConfig = isPendulum ? PENDULUM_CARD : STANDARD_CARD;
-        setSelectedCardArtwork(extractArtworkDataUrlFromImage(originalImage, card.box, cropConfig));
-    }, [originalImage, recognizedCards]);
-
     const handleCardSelect = useCallback(async (index: number, _fromList?: boolean) => {
+        clearHoverReturnTimer();
         if (index === -1) {
+            isCardPinnedRef.current = false;
+            setIsCardPinned(false);
             setSelectedCardIndex(-1);
             return;
         }
-        const card = recognizedCards[index];
-        const currentMatch = card.matches[card.selectedMatchIndex];
-        const isPendulumMatch = currentMatch?.cardType === 'pendulum';
-
-        setForcePendulumMode(isPendulumMatch);
-        updateArtworkPreview(index, isPendulumMatch);
-        selectCard(index);
-
-        // 移动端：如果是从列表选择，不需要在这里打开抽屉（由drawer内部处理视图切换）
-        // 如果不是从列表选择，不做额外操作
-    }, [recognizedCards, selectCard, updateArtworkPreview]);
+        if (!isMobile) {
+            isCardPinnedRef.current = true;
+            setIsCardPinned(true);
+        }
+        activateCardDetail(index);
+    }, [clearHoverReturnTimer, setSelectedCardIndex, isMobile, activateCardDetail]);
 
     // 从画布点击卡片时调用
     const handleCardSelectFromCanvas = useCallback(async (index: number) => {
-        if (index === -1) return;
-        const card = recognizedCards[index];
-        const currentMatch = card.matches[card.selectedMatchIndex];
-        const isPendulumMatch = currentMatch?.cardType === 'pendulum';
+        handleCanvasCardClick(index);
+    }, [handleCanvasCardClick]);
 
-        setForcePendulumMode(isPendulumMatch);
-        updateArtworkPreview(index, isPendulumMatch);
-        selectCard(index);
-
-        // 移动端：从画布点击
-        if (isMobile) {
-            // 如果抽屉已经打开且是从画布进入的，不需要重新设置状态，只需更新选中的卡片
-            // 新状态会自动通过 selectedCardIndex 传递给 MobileCardDrawer
-            if (!showMobileDrawer) {
-                setMobileDrawerViewMode('detail');
-                setMobileDrawerEntryPoint('canvas');
-                setShowMobileDrawer(true);
-            }
-            // 如果抽屉已打开，selectedCardIndex 的变化会让 MobileCardCarousel 自动切换到对应卡片
+    const deckDiagnostics = useMemo(() => {
+        if (processingStage !== 'done' || recognizedCards.length === 0) {
+            return undefined;
         }
-    }, [recognizedCards, selectCard, updateArtworkPreview, isMobile, showMobileDrawer]);
+        return evaluateDeckDiagnostics(recognizedCards, globalCardInfoCache, {
+            sourceType,
+            locale,
+        });
+    }, [processingStage, recognizedCards, cardInfoVersion, sourceType, locale]);
+
+    const hasManualEdits = useMemo(
+        () => recognizedCards.some((c) => c.isEdited),
+        [recognizedCards]
+    );
+
+    const showNonMdNotice = Boolean(
+        sourceType === 'image' &&
+            processingStage === 'done' &&
+            originalImage &&
+            !isSampleSession &&
+            !hasManualEdits &&
+            !showCropper &&
+            !showLowCountWarning &&
+            !showWelcome &&
+            !showUpdateNotice &&
+            !riskModal.open &&
+            dismissedNonMdImage !== originalImage &&
+            deckDiagnostics?.risks.some((r) => r.category === 'non_md_screenshot')
+    );
 
     // PC端方向键切换卡片
     useEffect(() => {
@@ -752,8 +967,18 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 riskModal.open ||
                 showHistoryDrawer ||
                 showWelcome ||
-                showUpdateNotice
+                showUpdateNotice ||
+                showNonMdNotice
             ) {
+                return;
+            }
+
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                clearHoverReturnTimer();
+                isCardPinnedRef.current = false;
+                setIsCardPinned(false);
+                setSelectedCardIndex(-1);
                 return;
             }
 
@@ -873,6 +1098,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         showHistoryDrawer,
         showWelcome,
         showUpdateNotice,
+        showNonMdNotice,
+        clearHoverReturnTimer,
+        setSelectedCardIndex,
     ]);
 
     const commitManualDeckChange = useCallback(
@@ -973,9 +1201,10 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const handleDeleteCard = useCallback((cardIndex: number) => {
         const nextCards = recognizedCards.filter((_, i) => i !== cardIndex).map((c, i) => ({ ...c, index: i }));
         recognition.setRecognizedCards(nextCards);
+        resetHoverLockState();
         setSelectedCardIndex(-1);
         commitManualDeckChange(nextCards);
-    }, [recognizedCards, recognition, setSelectedCardIndex, commitManualDeckChange]);
+    }, [recognizedCards, recognition, resetHoverLockState, setSelectedCardIndex, commitManualDeckChange]);
 
     const handleDuplicateCard = useCallback((cardIndex: number) => {
         const source = recognizedCards[cardIndex];
@@ -1012,36 +1241,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         recognition.setRecognizedCards(nextCards);
         commitManualDeckChange(nextCards);
     }, [recognizedCards, recognition, commitManualDeckChange]);
-
-    const deckDiagnostics = useMemo(() => {
-        if (processingStage !== 'done' || recognizedCards.length === 0) {
-            return undefined;
-        }
-        return evaluateDeckDiagnostics(recognizedCards, globalCardInfoCache, {
-            sourceType,
-            locale,
-        });
-    }, [processingStage, recognizedCards, cardInfoVersion, sourceType, locale]);
-
-    const hasManualEdits = useMemo(
-        () => recognizedCards.some((c) => c.isEdited),
-        [recognizedCards]
-    );
-
-    const showNonMdNotice = Boolean(
-        sourceType === 'image' &&
-            processingStage === 'done' &&
-            originalImage &&
-            !isSampleSession &&
-            !hasManualEdits &&
-            !showCropper &&
-            !showLowCountWarning &&
-            !showWelcome &&
-            !showUpdateNotice &&
-            !riskModal.open &&
-            dismissedNonMdImage !== originalImage &&
-            deckDiagnostics?.risks.some((r) => r.category === 'non_md_screenshot')
-    );
 
     const ensureAllCardInfoLoaded = useCallback(async () => {
         const missingEntries: { id: number; name: string }[] = [];
@@ -1252,6 +1451,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         if (!uploadedImage) return;
         // 立即关闭裁剪弹窗切入识别过渡态，避免按钮点击后界面静止卡顿
         setShowCropper(false);
+        resetHoverLockState();
         resetState();
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -1412,17 +1612,10 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                         <YdkCanvas
                             recognizedCards={recognizedCards}
                             selectedCardIndex={selectedCardIndex}
-                            onCardClick={(index) => {
-                                if (isMobile) {
-                                    handleCardSelectFromCanvas(index);
-                                } else {
-                                    if (index === -1) {
-                                        setSelectedCardIndex(-1);
-                                    } else {
-                                        selectCard(index);
-                                    }
-                                }
-                            }}
+                            hoveredCardIndex={hoveredCanvasCardIndex}
+                            isCardPinned={isCardPinned}
+                            onCardHover={handleCanvasCardHover}
+                            onCardClick={handleCanvasCardClick}
                             isMobile={isMobile}
                         />
                     ) : originalImage ? (
@@ -1430,13 +1623,18 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             originalImage={originalImage}
                             recognizedCards={recognizedCards}
                             selectedCardIndex={selectedCardIndex}
+                            hoveredCardIndex={hoveredCanvasCardIndex}
+                            isCardPinned={isCardPinned}
                             canvasRef={canvasRef}
                             containerRef={containerRef}
                             onMouseDown={handleMouseDown}
+                            onMouseMove={handleMouseMove}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseLeave}
                             onCardTap={isMobile ? (index) => {
                                 handleCardSelectFromCanvas(index);
                             } : undefined}
-                            onBackgroundClick={!isMobile ? () => setSelectedCardIndex(-1) : undefined}
+                            onBackgroundClick={!isMobile ? () => handleCanvasCardClick(-1) : undefined}
                             cardSeverity={deckDiagnostics?.cardSeverity}
                         />
                     ) : null}
@@ -1455,6 +1653,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                                 setShowMobileDrawer(true);
                             } else {
                                 // PC端：取消选中卡片，回到列表视图
+                                resetHoverLockState();
                                 setSelectedCardIndex(-1);
                             }
                         }}
@@ -1495,6 +1694,11 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             onDuplicateCard={handleDuplicateCard}
                             onAddCard={handleAddCard}
                             diagnostics={deckDiagnostics}
+                            isCardPinned={isCardPinned}
+                            onTogglePin={handleTogglePin}
+                            onPinCard={handlePinCurrentCard}
+                            onSidebarMouseEnter={handleSidebarMouseEnter}
+                            onSidebarMouseLeave={handleSidebarMouseLeave}
                         />
                     </div>
                 )}
@@ -1575,7 +1779,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                         if (isMobile) {
                             handleCardSelectFromCanvas(idx);
                         } else {
-                            void selectCard(idx);
+                            void handleCardSelect(idx);
                         }
                     }}
                 />

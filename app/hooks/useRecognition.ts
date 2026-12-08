@@ -221,6 +221,7 @@ export function useRecognition(): UseRecognitionReturn {
         if (globalCardInfoCache[name]) {
             if (updateUI && name === latestRequestedNameRef.current) {
                 setSelectedCardInfo(globalCardInfoCache[name]);
+                setIsDetailLoading(false);
             }
             return globalCardInfoCache[name];
         }

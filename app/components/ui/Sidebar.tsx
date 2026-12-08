@@ -39,6 +39,11 @@ interface SidebarProps {
     onDuplicateCard?: (cardIndex: number) => void;
     onAddCard?: (searchResult: SearchResult) => void;
     diagnostics?: DeckDiagnosticsResult;
+    isCardPinned?: boolean;
+    onTogglePin?: () => void;
+    onPinCard?: () => void;
+    onSidebarMouseEnter?: () => void;
+    onSidebarMouseLeave?: () => void;
 }
 
 // 格式化卡片描述文字，在①②③等效果编号前添加换行
@@ -73,14 +78,22 @@ export default function Sidebar({
     onDeleteCard,
     onDuplicateCard,
     onAddCard,
-    diagnostics
+    diagnostics,
+    isCardPinned = true,
+    onTogglePin,
+    onPinCard,
+    onSidebarMouseEnter,
+    onSidebarMouseLeave,
 }: SidebarProps) {
     const { t, locale } = useTranslation();
     const [isSourcePanelExpanded, setIsSourcePanelExpanded] = useState(false);
     const [showExportMenu, setShowExportMenu] = useState(false);
     const [searchMode, setSearchMode] = useState<'replace' | 'add' | null>(null);
-    const [deleteConfirmPending, setDeleteConfirmPending] = useState(false);
-    const [showEditMenu, setShowEditMenu] = useState(false);
+    const [editMenuCardIndex, setEditMenuCardIndex] = useState<number | null>(null);
+    const [deleteConfirmCardIndex, setDeleteConfirmCardIndex] = useState<number | null>(null);
+
+    const showEditMenu = selectedCardIndex !== -1 && editMenuCardIndex === selectedCardIndex;
+    const deleteConfirmPending = selectedCardIndex !== -1 && deleteConfirmCardIndex === selectedCardIndex;
 
     // ydkExported 变为 false 时关闭菜单
     useEffect(() => {
@@ -117,7 +130,11 @@ export default function Sidebar({
     const currentMatch = selectedCard?.matches?.[selectedCard.selectedMatchIndex];
 
     return (
-        <div className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden">
+        <div
+            onMouseEnter={onSidebarMouseEnter}
+            onMouseLeave={onSidebarMouseLeave}
+            className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden"
+        >
             {/* Search panel */}
             {searchMode && (
                 <CardSearchPanel
@@ -142,11 +159,47 @@ export default function Sidebar({
                 </div>
             )}
 
-            {/* 卡片详情 */}
+            {/* 卡片详情（移除缩放弹跳动画，保证鼠标连续滑过切卡时画面稳定不晃眼） */}
             {processingStage === 'done' && selectedCardIndex !== -1 && selectedCard && !searchMode && (
-                <div className="flex flex-col h-full animate-scale-in">
+                <div className="flex flex-col h-full">
                     {/* 头部 */}
-                    <div className="p-6 border-b border-[var(--card-border)] bg-gradient-card">
+                    <div className="px-6 pt-4 pb-5 border-b border-[var(--card-border)] bg-gradient-card">
+                        {/* 顶部悬浮/锁定状态栏 + 返回列表入口 */}
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <button
+                                type="button"
+                                onClick={() => onTogglePin?.()}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                                    isCardPinned
+                                        ? 'bg-[var(--primary)]/14 text-[var(--primary)] border border-[var(--primary)]/25'
+                                        : 'bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] border border-[var(--card-border)]'
+                                }`}
+                            >
+                                {isCardPinned ? (
+                                    <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                    </svg>
+                                ) : (
+                                    <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+                                    </svg>
+                                )}
+                                <span>{isCardPinned ? t('sidebar.pinnedStatus') : t('sidebar.hoverPreviewStatus')}</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => onSelectCard(-1)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer shrink-0"
+                                title={t('sidebar.backToList')}
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                </svg>
+                                <span>{t('sidebar.backToList')}</span>
+                            </button>
+                        </div>
+
                         <div className="flex items-center justify-between gap-3 mb-2">
                             <h2
                                 onClick={() => {
@@ -162,7 +215,15 @@ export default function Sidebar({
                                 {/* Edit menu button */}
                                 <div className="relative">
                                     <button
-                                        onClick={() => setShowEditMenu(!showEditMenu)}
+                                        onClick={() => {
+                                            if (showEditMenu) {
+                                                setEditMenuCardIndex(null);
+                                                setDeleteConfirmCardIndex(null);
+                                            } else {
+                                                onPinCard?.();
+                                                setEditMenuCardIndex(selectedCardIndex);
+                                            }
+                                        }}
                                         className={`p-1.5 rounded-lg transition-colors shrink-0 ${showEditMenu ? 'bg-[var(--primary)] text-white' : 'bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]'}`}
                                         title={t('sidebar.replaceCard')}
                                     >
@@ -172,17 +233,17 @@ export default function Sidebar({
                                     </button>
                                     {showEditMenu && (
                                         <>
-                                            <div className="fixed inset-0 z-10" onClick={() => { setShowEditMenu(false); setDeleteConfirmPending(false); }} />
+                                            <div className="fixed inset-0 z-10" onClick={() => { setEditMenuCardIndex(null); setDeleteConfirmCardIndex(null); }} />
                                             <div className="absolute right-0 top-full mt-1 z-20 rounded-lg shadow-lg bg-[var(--card-bg)] border border-[var(--card-border)] min-w-[100px]">
                                                 <button
-                                                    onClick={() => { setSearchMode('replace'); setShowEditMenu(false); }}
+                                                    onClick={() => { onPinCard?.(); setSearchMode('replace'); setEditMenuCardIndex(null); }}
                                                     className="w-full px-3 py-2 text-sm text-left text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors flex items-center gap-2"
                                                 >
                                                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                                                     {t('sidebar.replaceCard')}
                                                 </button>
                                                 <button
-                                                    onClick={() => { onDuplicateCard?.(selectedCardIndex); setShowEditMenu(false); }}
+                                                    onClick={() => { onPinCard?.(); onDuplicateCard?.(selectedCardIndex); setEditMenuCardIndex(null); }}
                                                     className="w-full px-3 py-2 text-sm text-left text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors flex items-center gap-2"
                                                 >
                                                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
@@ -192,10 +253,10 @@ export default function Sidebar({
                                                     onClick={() => {
                                                         if (deleteConfirmPending) {
                                                             onDeleteCard?.(selectedCardIndex);
-                                                            setShowEditMenu(false);
-                                                            setDeleteConfirmPending(false);
+                                                            setEditMenuCardIndex(null);
+                                                            setDeleteConfirmCardIndex(null);
                                                         } else {
-                                                            setDeleteConfirmPending(true);
+                                                            setDeleteConfirmCardIndex(selectedCardIndex);
                                                         }
                                                     }}
                                                     className="w-full px-3 py-2 text-sm text-left text-red-500 hover:bg-red-500/10 transition-colors flex items-center gap-2"
@@ -207,32 +268,25 @@ export default function Sidebar({
                                         </>
                                     )}
                                 </div>
-                                {/* 识别源按钮(图片模式) / 关闭按钮(YDK模式) */}
-                            {sourceType === 'ydk' ? (
-                                <button
-                                    onClick={() => onSelectCard(-1)}
-                                    className="p-1.5 rounded-lg transition-colors shrink-0 bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-                                    title={t('sidebar.backToList')}
-                                >
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => setIsSourcePanelExpanded(!isSourcePanelExpanded)}
-                                    className={`p-1.5 rounded-lg transition-colors shrink-0 ${isSourcePanelExpanded
-                                        ? 'bg-[var(--primary)] text-white'
-                                        : 'bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]'
-                                        }`}
-                                    title={t('sidebar.sourceImage')}
-                                >
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </button>
-                            )}
+                                {sourceType !== 'ydk' && (
+                                    <button
+                                        onClick={() => {
+                                            const nextExpanded = !isSourcePanelExpanded;
+                                            if (nextExpanded) onPinCard?.();
+                                            setIsSourcePanelExpanded(nextExpanded);
+                                        }}
+                                        className={`p-1.5 rounded-lg transition-colors shrink-0 ${isSourcePanelExpanded
+                                            ? 'bg-[var(--primary)] text-white'
+                                            : 'bg-[var(--background-secondary)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]'
+                                            }`}
+                                        title={t('sidebar.sourceImage')}
+                                    >
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                    </button>
+                                )}
                             </div>
                         </div>
                         {selectedCardInfo && (
