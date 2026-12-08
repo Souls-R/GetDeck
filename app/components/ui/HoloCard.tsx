@@ -1,5 +1,6 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { resolveFallbackCardImageUrl } from '@/app/config';
+import { shouldSkipIdleWarmup } from '@/app/utils/browserSafe';
 
 interface HoloCardProps {
     src: string;
@@ -9,21 +10,137 @@ interface HoloCardProps {
 
 const SQUIRCLE_PATH = "M 0.5 0 L 0.965 0 L 0.97632 0.00007 L 0.98096 0.00027 L 0.98446 0.00060 L 0.98732 0.00107 L 0.98975 0.00168 L 0.99183 0.00243 L 0.99363 0.00333 L 0.99517 0.00439 L 0.99648 0.00563 L 0.99757 0.00707 L 0.99845 0.00874 L 0.99913 0.01072 L 0.99962 0.01313 L 0.99990 0.01633 L 1.00000 0.02414 L 1 0.9758620689655172 L 0.99990 0.98367 L 0.99962 0.98687 L 0.99913 0.98928 L 0.99845 0.99126 L 0.99757 0.99293 L 0.99648 0.99437 L 0.99517 0.99561 L 0.99363 0.99667 L 0.99183 0.99757 L 0.98975 0.99832 L 0.98732 0.99893 L 0.98446 0.99940 L 0.98096 0.99973 L 0.97632 0.99993 L 0.96500 1.00000 L 0.035 1 L 0.02368 0.99993 L 0.01904 0.99973 L 0.01554 0.99940 L 0.01268 0.99893 L 0.01025 0.99832 L 0.00817 0.99757 L 0.00637 0.99667 L 0.00483 0.99561 L 0.00352 0.99437 L 0.00243 0.99293 L 0.00155 0.99126 L 0.00087 0.98928 L 0.00038 0.98687 L 0.00010 0.98367 L 0.00000 0.97586 L 0 0.024137931034482762 L 0.00010 0.01633 L 0.00038 0.01313 L 0.00087 0.01072 L 0.00155 0.00874 L 0.00243 0.00707 L 0.00352 0.00563 L 0.00483 0.00439 L 0.00637 0.00333 L 0.00817 0.00243 L 0.01025 0.00168 L 0.01268 0.00107 L 0.01554 0.00060 L 0.01904 0.00027 L 0.02368 0.00007 L 0.03500 0.00000 Z";
 
+// 会话级已解码卡图缓存：二次悬浮切回同一张卡时 0ms 同步直出，彻底消除骨架闪烁与半透明黑边过渡
+const decodedCardUrlCache = new Map<string, string>();
+const MAX_DECODED_CACHE = 400;
+
+function rememberDecodedUrl(requestedSrc: string, finalSrc: string) {
+    if (decodedCardUrlCache.size >= MAX_DECODED_CACHE && !decodedCardUrlCache.has(requestedSrc)) {
+        const oldestKey = decodedCardUrlCache.keys().next().value;
+        if (oldestKey !== undefined) decodedCardUrlCache.delete(oldestKey);
+    }
+    decodedCardUrlCache.set(requestedSrc, finalSrc);
+}
+
+/**
+ * PC 桌面端空闲后台预热当前卡组的唯一大图（并发度 2，自动跳过省流/弱网模式）：
+ * 预热完成后鼠标首次划过任意卡片即可 0ms 同步切换，无任何加载断层
+ */
+export function warmHoloCardImages(urls: string[]): () => void {
+    if (typeof window === 'undefined' || window.innerWidth < 1024 || shouldSkipIdleWarmup()) {
+        return () => {};
+    }
+    const queue = Array.from(new Set(urls)).filter((u) => Boolean(u) && !decodedCardUrlCache.has(u));
+    if (queue.length === 0) return () => {};
+
+    let cancelled = false;
+    let cursor = 0;
+
+    const preloadOne = (url: string): Promise<void> =>
+        new Promise((resolve) => {
+            if (cancelled || decodedCardUrlCache.has(url)) {
+                resolve();
+                return;
+            }
+            const finish = async (img: HTMLImageElement, finalUrl: string) => {
+                try {
+                    if (typeof img.decode === 'function') await img.decode();
+                } catch {
+                    // ignore
+                }
+                if (!cancelled) rememberDecodedUrl(url, finalUrl);
+                resolve();
+            };
+            const probe = new Image();
+            probe.onload = () => void finish(probe, url);
+            probe.onerror = () => {
+                const fb = resolveFallbackCardImageUrl(url);
+                if (!cancelled && fb && fb !== url) {
+                    const retry = new Image();
+                    retry.onload = () => void finish(retry, fb);
+                    retry.onerror = () => resolve();
+                    retry.src = fb;
+                } else {
+                    resolve();
+                }
+            };
+            probe.src = url;
+        });
+
+    const runWorker = async () => {
+        while (!cancelled && cursor < queue.length) {
+            const nextUrl = queue[cursor++];
+            await preloadOne(nextUrl);
+        }
+    };
+
+    const startTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        void runWorker();
+        void runWorker();
+    }, 120);
+
+    return () => {
+        cancelled = true;
+        window.clearTimeout(startTimer);
+    };
+}
+
 export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
     const cardRef = useRef<HTMLDivElement>(null);
     const imgRef = useRef<HTMLImageElement>(null);
     const [isInteracting, setIsInteracting] = useState(false);
-    const [isImageLoaded, setIsImageLoaded] = useState(false);
-    const [effectiveSrc, setEffectiveSrc] = useState(src);
 
-    // 预加载图片（src 改变时重置并重新加载；若国内又拍云缺失自动回退 img.get-deck.com）
+    const cachedInitial = decodedCardUrlCache.get(src);
+    const [prevPropSrc, setPrevPropSrc] = useState(src);
+    const [displayedSrc, setDisplayedSrc] = useState<string | null>(cachedInitial ?? null);
+    const [showSkeleton, setShowSkeleton] = useState<boolean>(!cachedInitial);
+
+    // 渲染期同步命中已缓存卡图：避免 useEffect 晚一帧造成的旧图残留或 opacity 闪烁
+    if (src !== prevPropSrc) {
+        setPrevPropSrc(src);
+        const hit = decodedCardUrlCache.get(src);
+        if (hit) {
+            if (displayedSrc !== hit) setDisplayedSrc(hit);
+            if (showSkeleton) setShowSkeleton(false);
+        } else if (!displayedSrc) {
+            if (!showSkeleton) setShowSkeleton(true);
+        }
+    }
+
+    // 后台预加载并解码新卡图（解码完成后原子替换 displayedSrc；若国内又拍云缺失自动回退 img.get-deck.com）
     useEffect(() => {
-        setEffectiveSrc(src);
-        setIsImageLoaded(false);
+        const hit = decodedCardUrlCache.get(src);
+        if (hit) {
+            setDisplayedSrc(hit);
+            setShowSkeleton(false);
+            return;
+        }
+
         let cancelled = false;
+        // 65ms 宽限期：浏览器磁盘缓存或高速 CDN 命中时直接无感原子换图；慢网才在卡框内部显示柔和骨架屏
+        const skeletonTimer = window.setTimeout(() => {
+            if (!cancelled) setShowSkeleton(true);
+        }, 65);
+
+        const commitImage = async (probe: HTMLImageElement, resolvedUrl: string) => {
+            try {
+                if (typeof probe.decode === 'function') {
+                    await probe.decode();
+                }
+            } catch {
+                // ignore decode errors after onload
+            }
+            if (cancelled) return;
+            window.clearTimeout(skeletonTimer);
+            rememberDecodedUrl(src, resolvedUrl);
+            setDisplayedSrc(resolvedUrl);
+            setShowSkeleton(false);
+        };
+
         const img = new Image();
         img.onload = () => {
-            if (!cancelled) setIsImageLoaded(true);
+            void commitImage(img, src);
         };
         img.onerror = () => {
             if (cancelled) return;
@@ -31,22 +148,26 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
             if (fallback && fallback !== src) {
                 const retryImg = new Image();
                 retryImg.onload = () => {
-                    if (!cancelled) {
-                        setEffectiveSrc(fallback);
-                        setIsImageLoaded(true);
-                    }
+                    void commitImage(retryImg, fallback);
                 };
                 retryImg.onerror = () => {
-                    if (!cancelled) setIsImageLoaded(true);
+                    if (cancelled) return;
+                    window.clearTimeout(skeletonTimer);
+                    setDisplayedSrc(fallback);
+                    setShowSkeleton(false);
                 };
                 retryImg.src = fallback;
             } else {
-                setIsImageLoaded(true);
+                window.clearTimeout(skeletonTimer);
+                setDisplayedSrc(src);
+                setShowSkeleton(false);
             }
         };
         img.src = src;
+
         return () => {
             cancelled = true;
+            window.clearTimeout(skeletonTimer);
         };
     }, [src]);
 
@@ -109,11 +230,6 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
                 </defs>
             </svg>
 
-            {/* 骨架屏 */}
-            {!isImageLoaded && (
-                <div className="absolute inset-0 bg-gradient-to-r from-[var(--card-border)] via-[var(--background-secondary)] to-[var(--card-border)] rounded-[22px] animate-pulse" />
-            )}
-
             <div
                 ref={cardRef}
                 className={`holo-card ${isInteracting ? 'interacting' : ''}`}
@@ -121,13 +237,19 @@ export default function HoloCard({ src, alt, className = '' }: HoloCardProps) {
                 <div className="holo-card-content">
                     <div className="holo-card__holo"></div>
                     <div className="holo-card__glare"></div>
-                    <img
-                        ref={imgRef}
-                        src={effectiveSrc}
-                        alt={alt}
-                        draggable={false}
-                        className={`pointer-events-none transition-opacity duration-500 ease-out ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                    />
+                    {displayedSrc && !showSkeleton && (
+                        <img
+                            ref={imgRef}
+                            src={displayedSrc}
+                            alt={alt}
+                            draggable={false}
+                            className="pointer-events-none select-none"
+                        />
+                    )}
+                    {/* 骨架屏严格约束在卡面裁切容器内部，杜绝溢出 10px 外黑/灰边框 */}
+                    {showSkeleton && (
+                        <div className="absolute inset-0 bg-gradient-to-r from-[var(--background-secondary)] via-[var(--background-tertiary)] to-[var(--background-secondary)] animate-pulse" />
+                    )}
                 </div>
             </div>
         </div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { RecognizedCard, CardInfo } from '../../types';
 import { ProcessingStage } from '../../hooks/useRecognition';
-import HoloCard from './HoloCard';
+import HoloCard, { warmHoloCardImages } from './HoloCard';
 import { useTranslation } from '@/app/i18n';
 import { getCardBadges, getDeckCounts, globalCardInfoCache } from '../../utils/cardApi';
 import { getLocalizedCardName, getLocalizedCardText } from '../../i18n/cardName';
@@ -97,6 +97,21 @@ export default function Sidebar({
             setShowExportMenu(false);
         }
     }, [ydkExported, isExportingYdk]);
+
+    // PC 端后台空闲预热当前卡组所有唯一卡图，使鼠标首次划过任意卡片即可 0ms 同步切换
+    useEffect(() => {
+        if (processingStage !== 'done' || recognizedCards.length === 0) return;
+        const urls: string[] = [];
+        for (const card of recognizedCards) {
+            const topName = card.matches?.[card.selectedMatchIndex]?.name;
+            if (!topName) continue;
+            const info = globalCardInfoCache[topName];
+            if (info?.password && info.password > 0) {
+                urls.push(getCardImageUrl(info.password, locale));
+            }
+        }
+        return warmHoloCardImages(urls);
+    }, [processingStage, recognizedCards, diagnostics, locale]);
 
     // 卡片列表滚动容器 ref
     const cardListScrollRef = useRef<HTMLDivElement>(null);

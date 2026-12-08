@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo, Suspense } from 'reac
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import BottomDrawer from '../components/ui/BottomDrawer';
-import HoloCard from '../components/ui/HoloCard';
+import HoloCard, { warmHoloCardImages } from '../components/ui/HoloCard';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 import DeckLookupModal, {
     extractDeckCodeFromInput,
@@ -403,6 +403,19 @@ function DeckContent() {
             cancelled = true;
         };
     }, [allCards]);
+
+    // PC 端后台空闲预热整套卡组唯一大图，消除首次悬浮切换卡图时的网络等待
+    useEffect(() => {
+        if (allCards.length === 0) return;
+        const urls: string[] = [];
+        for (const cid of new Set(allCards)) {
+            const info = cardInfoMap[cid] || cidCardInfoCache[cid];
+            if (info?.password && info.password > 0) {
+                urls.push(getCardImageUrl(info.password, locale));
+            }
+        }
+        return warmHoloCardImages(urls);
+    }, [allCards, cardInfoMap, locale]);
 
     const copyCountByCid = useMemo(() => {
         const counts = new Map<string, number>();
