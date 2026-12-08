@@ -28,6 +28,7 @@ export type DeckRiskCategory =
     | 'extra_over_15'
     | 'main_over_60'
     | 'main_under_40'
+    | 'non_md_screenshot'
     | 'spatial_or_box_outlier'
     | 'sort_order_outlier'
     | 'over_three_copies'
@@ -190,18 +191,45 @@ function clusterVisualGridRows(gridEntries: GridEntryItem[]): GridEntryItem[][] 
     return rows;
 }
 
+type ZoneMdSortPattern =
+    | 'insufficient_data'
+    | 'md_sorted'
+    | 'md_compatible_narrow'
+    | 'non_md_descending'
+    | 'non_md_disordered';
+
+function computeUnweightedLndsLength(keys: MdSortTuple[]): number {
+    const m = keys.length;
+    if (m === 0) return 0;
+    const dp = new Int32Array(m);
+    let best = 1;
+    for (let i = 0; i < m; i++) {
+        dp[i] = 1;
+        for (let j = 0; j < i; j++) {
+            if (compareMdSortTuple(keys[j], keys[i]) <= 0 && dp[j] + 1 > dp[i]) {
+                dp[i] = dp[j] + 1;
+            }
+        }
+        if (dp[i] > best) best = dp[i];
+    }
+    return best;
+}
+
 function analyzeZoneMdSortOutliers(
     rawSeq: GridEntryItem[],
     zone: 'main' | 'extra',
     cardInfoMap: Record<string, CardInfo>,
     copyCountsByName: ReadonlyMap<string, number>,
     mainConfirmedMdSorted: boolean
-): { isMdSorted: boolean; outliers: MdSortOutlierHit[] } {
-    if (rawSeq.length === 0) return { isMdSorted: false, outliers: [] };
+): { isMdSorted: boolean; sortPattern: ZoneMdSortPattern; outliers: MdSortOutlierHit[] } {
+    if (rawSeq.length === 0) {
+        return { isMdSorted: false, sortPattern: 'insufficient_data', outliers: [] };
+    }
 
     const validSeq: {
         entry: GridEntryItem;
         key: MdSortTuple;
+        dist: number;
         weight: number;
     }[] = [];
 
@@ -217,18 +245,18 @@ function analyzeZoneMdSortOutliers(
             1 +
             (copies >= 2 ? 0.0008 : 0) +
             Math.max(0, 100 - Math.min(100, dist)) * 0.000005;
-        validSeq.push({ entry, key, weight });
+        validSeq.push({ entry, key, dist, weight });
     }
 
     if (validSeq.length / rawSeq.length < 0.85) {
-        return { isMdSorted: false, outliers: [] };
+        return { isMdSorted: false, sortPattern: 'insufficient_data', outliers: [] };
     }
     const minLen = zone === 'main' ? 20 : mainConfirmedMdSorted ? 6 : 8;
     if (validSeq.length < minLen) {
-        return { isMdSorted: false, outliers: [] };
+        return { isMdSorted: false, sortPattern: 'insufficient_data', outliers: [] };
     }
 
-    // Reject YGOPro / descending-level screenshots where within-category levels/links descend (e.g. Lv10 -> Lv1, Link-4 -> Link-1)
+    // Detect YGOPro / descending-level screenshots where within-category levels/links descend (e.g. Lv10 -> Lv1, Link-4 -> Link-1)
     let levelAscPairs = 0;
     let levelDescPairs = 0;
     for (let i = 0; i < validSeq.length - 1; i++) {
@@ -240,7 +268,7 @@ function analyzeZoneMdSortOutliers(
         }
     }
     if (levelDescPairs > levelAscPairs && levelDescPairs >= 2) {
-        return { isMdSorted: false, outliers: [] };
+        return { isMdSorted: false, sortPattern: 'non_md_descending', outliers: [] };
     }
 
     // Weighted Longest Non-Decreasing Subsequence (O(n^2), n <= 60)
@@ -284,12 +312,36 @@ function analyzeZoneMdSortOutliers(
     const maxOutliers = zone === 'main' ? 4 : 2;
     const minDistinct = zone === 'main' ? 3 : 2;
 
-    if (
-        lndsCount / n < minRatio ||
-        outlierPositions.length > maxOutliers ||
-        distinctBuckets < minDistinct
-    ) {
-        return { isMdSorted: false, outliers: [] };
+    if (lndsCount / n < minRatio || outlierPositions.length > maxOutliers) {
+        // Guard against noisy MD screenshots where 5+ glare/alt-art cards misrecognized (dist >= 60) while crisp cards remain strictly MD-sorted
+        if (zone === 'main') {
+            const crispKeys = validSeq.filter((v) => v.dist < 60).map((v) => v.key);
+            if (crispKeys.length >= 18) {
+                let cAsc = 0;
+                let cDesc = 0;
+                for (let i = 0; i < crispKeys.length - 1; i++) {
+                    const a = crispKeys[i];
+                    const b = crispKeys[i + 1];
+                    if (a[0] === b[0] && a[1] === b[1] && a[2] !== b[2]) {
+                        if (a[2] < b[2]) cAsc++;
+                        else cDesc++;
+                    }
+                }
+                const crispLnds = computeUnweightedLndsLength(crispKeys);
+                if (
+                    !(cDesc > cAsc && cDesc >= 2) &&
+                    crispLnds / crispKeys.length >= 0.92 &&
+                    crispKeys.length - crispLnds <= 2
+                ) {
+                    return { isMdSorted: false, sortPattern: 'insufficient_data', outliers: [] };
+                }
+            }
+        }
+        return { isMdSorted: false, sortPattern: 'non_md_disordered', outliers: [] };
+    }
+
+    if (distinctBuckets < minDistinct) {
+        return { isMdSorted: false, sortPattern: 'md_compatible_narrow', outliers: [] };
     }
 
     const outliers: MdSortOutlierHit[] = outlierPositions.map((pos) => {
@@ -316,7 +368,7 @@ function analyzeZoneMdSortOutliers(
         };
     });
 
-    return { isMdSorted: true, outliers };
+    return { isMdSorted: true, sortPattern: 'md_sorted', outliers };
 }
 
 function fitsMdSortBounds(
@@ -566,6 +618,7 @@ export function evaluateDeckDiagnostics(
     const spatialMismatchIndices: number[] = [];
     const sortOutlierIndices: number[] = [];
     const lowConfIndices: number[] = [];
+    let nonMdScreenshotDetected = false;
 
     if (sourceType === 'image') {
         const validBoxEntries: GridEntryItem[] = recognizedCards
@@ -716,6 +769,20 @@ export function evaluateDeckDiagnostics(
                     copyCountsByName,
                     mainSortRes.isMdSorted
                 );
+
+                const isNonMdPattern = (p: ZoneMdSortPattern) =>
+                    p === 'non_md_descending' || p === 'non_md_disordered';
+                const isMdCompatiblePattern = (p: ZoneMdSortPattern) =>
+                    p === 'md_sorted' || p === 'md_compatible_narrow';
+
+                if (
+                    isNonMdPattern(mainSortRes.sortPattern) ||
+                    extraSortRes.sortPattern === 'non_md_descending' ||
+                    (!isMdCompatiblePattern(mainSortRes.sortPattern) &&
+                        extraSortRes.sortPattern === 'non_md_disordered')
+                ) {
+                    nonMdScreenshotDetected = true;
+                }
 
                 for (const hit of [...mainSortRes.outliers, ...extraSortRes.outliers]) {
                     const card = recognizedCards[hit.idx];
@@ -887,6 +954,15 @@ export function evaluateDeckDiagnostics(
             severity: 'medium',
             count: mainCount,
             limit: 40,
+            cardIndices: [],
+        });
+    }
+
+    if (nonMdScreenshotDetected) {
+        risks.push({
+            id: 'non_md_screenshot',
+            category: 'non_md_screenshot',
+            severity: 'medium',
             cardIndices: [],
         });
     }

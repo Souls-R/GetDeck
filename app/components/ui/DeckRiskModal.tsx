@@ -50,6 +50,11 @@ export default function DeckRiskModal({
                     title: t('deckRisk.mainUnder40Title', { count }),
                     desc: t('deckRisk.mainUnder40Desc'),
                 };
+            case 'non_md_screenshot':
+                return {
+                    title: t('deckRisk.nonMdScreenshotTitle'),
+                    desc: t('deckRisk.nonMdScreenshotDesc'),
+                };
             case 'spatial_or_box_outlier':
                 return {
                     title: t('deckRisk.spatialOutlierTitle', { count, names }),

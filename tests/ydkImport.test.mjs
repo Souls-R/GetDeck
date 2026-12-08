@@ -668,7 +668,10 @@ test('Master Duel deterministic sort-order heuristic catches interior misrecogni
     const tailDiag = evaluateDeckDiagnostics(tailDraggedDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
     assert.equal(tailDiag.risks.length, 0, 'single crisp newly-dragged tail card in MD editor must not false-alarm');
 
-    // 3. YGOPro descending-level screenshot (Monster Lv11 -> Lv8 -> Lv4 -> Lv3 -> Lv1, Link-4 -> Link-2 -> Link-1) -> 0 false positives!
+    // 3. YGOPro descending-level screenshot (Monster Lv11 -> Lv8 -> Lv4 -> Lv3 -> Lv1, Link-4 -> Link-2 -> Link-1):
+    //    - 0 canvas yellow/red borders (cardSeverity.size === 0, no sort_order_outlier)
+    //    - Surfaces pre-generation modal reminder 'non_md_screenshot' (medium severity, empty cardIndices)
+    //    - Does NOT trigger when imported via YDK (sourceType: 'ydk')
     const ygoproMain = [
         '尼比鲁', '尼比鲁', '黏菖蒲螳螂', '超魔剑士', '超魔剑士', '超魔剑士',
         '软绵雀精', '软绵雀精', '软绵雀精', '蜂兰蝎', '蜂兰蝎', '蜂兰蝎', '屋敷童子', '屋敷童子',
@@ -678,7 +681,77 @@ test('Master Duel deterministic sort-order heuristic catches interior misrecogni
     const ygoproExtra = [...extraPlan].reverse();
     const ygoproDeck = buildGridDeck(ygoproMain, ygoproExtra);
     const ygoproDiag = evaluateDeckDiagnostics(ygoproDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
-    assert.equal(ygoproDiag.risks.length, 0, 'YGOPro descending-level deck must not trigger MD sort warnings');
+    assert.equal(ygoproDiag.cardSeverity.size, 0, 'YGOPro screenshot must never paint canvas yellow/red sort borders');
+    assert.equal(ygoproDiag.risks.some((r) => r.category === 'sort_order_outlier'), false);
+    assert.deepEqual(
+        ygoproDiag.risks.map((r) => ({ category: r.category, severity: r.severity, cardIndices: r.cardIndices })),
+        [{ category: 'non_md_screenshot', severity: 'medium', cardIndices: [] }],
+        'YGOPro screenshot must trigger dedicated non_md_screenshot pre-generation modal reminder'
+    );
+
+    const ygoproAsYdkDiag = evaluateDeckDiagnostics(ygoproDeck, infoMap, { sourceType: 'ydk', locale: 'zh', regulationOverride: {} });
+    assert.equal(ygoproAsYdkDiag.risks.length, 0, 'YDK import must never trigger non_md_screenshot warning');
+
+    // 3b. Custom archetype-grouped / unsorted external deckbuilder screenshot (interleaving Monster -> Spell -> Trap -> Monster, <=3 copies each)
+    const unsortedMain = [
+        '蜂兰蝎', '皮瑞雷斯地图', '无限泡影', '黑之魔导的帘布',
+        '屋敷童子', '三战之才', '神之密告', '神艺学都',
+        '软绵雀精', '腐朽的祭仪要录', '双心切换', '超魔剑士',
+        '小丑与锁鸟', '光与暗的仪式', '无限泡影', '尼比鲁',
+        '蜂兰蝎', '皮瑞雷斯地图', '黑之魔导的帘布', '屋敷童子',
+        '软绵雀精', '三战之才', '腐朽的祭仪要录', '双心切换',
+        '小丑与锁鸟', '神艺学都', '无限泡影', '超魔剑士',
+        '蜂兰蝎', '皮瑞雷斯地图', '黑之魔导的帘布', '软绵雀精',
+        '土瓶草蟾蜍', '魔法效果之剑', '光与暗的仪式', '尼比鲁',
+        '黑魔导', '腐朽的祭仪要录', '无垢预幻视', '黏菖蒲螳螂',
+    ];
+    const unsortedDeck = buildGridDeck(unsortedMain, extraPlan);
+    const unsortedDiag = evaluateDeckDiagnostics(unsortedDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(unsortedDiag.cardSeverity.size, 0, 'unsorted external screenshot must not paint per-card yellow/red borders');
+    assert.deepEqual(
+        unsortedDiag.risks.map((r) => r.category),
+        ['non_md_screenshot'],
+        'unsorted external screenshot must surface non_md_screenshot reminder before generation'
+    );
+
+    // 3c. Noisy real MD screenshot (6 glare cards with distance=72 misrecognized out of order, while 34 crisp cards remain strictly MD-sorted) -> must NOT falsely claim non-MD screenshot!
+    const glareMdDeck = buildGridDeck(mainPlan, extraPlan);
+    for (const slot of [2, 5, 9, 13, 19, 25]) {
+        glareMdDeck[slot].matches = [
+            { id: 39993 + slot, name: slot < 18 ? '霸王之逆鳞' : '无垢预幻视', distance: 72, cardType: 'standard', dbHash: '' },
+        ];
+    }
+    const glareMdDiag = evaluateDeckDiagnostics(glareMdDeck, infoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(
+        glareMdDiag.risks.some((r) => r.category === 'non_md_screenshot'),
+        false,
+        'real MD screenshot with a few high-distance glare cards must not be misclassified as non-MD screenshot'
+    );
+
+    // 3d. Mono-bucket MD screenshot (40 Normal Spells, <=3 copies each + 15 Link-2 monsters, <=3 copies each) -> MD-compatible narrow buckets, 0 false positives!
+    const monoInfoMap = { ...infoMap };
+    const monoMainNames = [];
+    for (let i = 0; i < 40; i++) {
+        const nm = `通常魔法_${Math.floor(i / 2)}`;
+        monoInfoMap[nm] = { password: 71000000 + Math.floor(i / 2), card_type: 'Spell', property: 'Normal', name: { zh: nm }, text: {} };
+        monoMainNames.push(nm);
+    }
+    const monoExtraNames = [];
+    for (let j = 0; j < 15; j++) {
+        const nm = `连接二_${Math.floor(j / 2)}`;
+        monoInfoMap[nm] = {
+            password: 72000000 + Math.floor(j / 2),
+            card_type: 'Monster',
+            monster_type_line: 'Cyberse / Link / Effect',
+            link_arrows: ['Left', 'Right'],
+            name: { zh: nm },
+            text: {},
+        };
+        monoExtraNames.push(nm);
+    }
+    const monoMdDeck = buildGridDeck(monoMainNames, monoExtraNames);
+    const monoMdDiag = evaluateDeckDiagnostics(monoMdDeck, monoInfoMap, { sourceType: 'image', locale: 'zh', regulationOverride: {} });
+    assert.equal(monoMdDiag.risks.length, 0, 'mono-bucket MD deck must not trigger non_md_screenshot');
 
     // 4. Real-world interior misrecognitions:
     // - Slot 14 (2nd Nibiru Lv11, before Ritual Lv8) misrecognized as '变形斗士打火机' (Lv3, dist=68) with runner-up '尼比鲁' (dist=79 -> gap=11 > 6 so flagged with suggestion!)
