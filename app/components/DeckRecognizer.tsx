@@ -7,7 +7,7 @@ import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
 import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword, buildCardInfoFromYgocdb } from '../utils/cardApi';
 import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
-import { useCanvasInteraction, HoverCardMeta } from '../hooks/useCanvasInteraction';
+import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
 import { extractArtworkDataUrlFromImage, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, MAX_HISTORY_ITEMS, DeckHistory } from '../utils/historyDb';
@@ -177,9 +177,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const hoveredCanvasCardRef = useRef(-1);
     const selectedCardIndexRef = useRef(selectedCardIndex);
     selectedCardIndexRef.current = selectedCardIndex;
-    const isPointerInSidebarRef = useRef(false);
     const hoverReturnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const hoverSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [riskModal, setRiskModal] = useState<{
         open: boolean;
         mode: 'code' | 'share';
@@ -288,13 +286,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         return dataUrl;
     }, [originalImage, recognizedCards, selectedCardIndex, selectedCardArtwork]);
 
-    const clearHoverSwitchTimer = useCallback(() => {
-        if (hoverSwitchTimerRef.current !== null) {
-            clearTimeout(hoverSwitchTimerRef.current);
-            hoverSwitchTimerRef.current = null;
-        }
-    }, []);
-
     const clearHoverReturnTimer = useCallback(() => {
         if (hoverReturnTimerRef.current !== null) {
             clearTimeout(hoverReturnTimerRef.current);
@@ -303,32 +294,23 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     }, []);
 
     const resetHoverLockState = useCallback(() => {
-        clearHoverSwitchTimer();
         clearHoverReturnTimer();
         isCardPinnedRef.current = false;
         hoveredCanvasCardRef.current = -1;
-        isPointerInSidebarRef.current = false;
         setIsCardPinned(false);
         setHoveredCanvasCardIndex(-1);
-    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
+    }, [clearHoverReturnTimer]);
 
     useEffect(() => {
-        return () => {
-            clearHoverSwitchTimer();
-            clearHoverReturnTimer();
-        };
-    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
+        return () => clearHoverReturnTimer();
+    }, [clearHoverReturnTimer]);
 
     const scheduleHoverReturnToList = useCallback(
-        (delayMs = 260) => {
+        (delayMs = 180) => {
             clearHoverReturnTimer();
             hoverReturnTimerRef.current = setTimeout(() => {
                 hoverReturnTimerRef.current = null;
-                if (
-                    !isCardPinnedRef.current &&
-                    !isPointerInSidebarRef.current &&
-                    hoveredCanvasCardRef.current === -1
-                ) {
+                if (!isCardPinnedRef.current && hoveredCanvasCardRef.current === -1) {
                     setSelectedCardIndex(-1);
                 }
             }, delayMs);
@@ -373,54 +355,25 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     );
 
     const handleCanvasCardHover = useCallback(
-        (index: number, meta?: HoverCardMeta) => {
+        (index: number) => {
             if (isMobile || processingStage !== 'done') return;
             hoveredCanvasCardRef.current = index;
             setHoveredCanvasCardIndex(index);
-            clearHoverSwitchTimer();
 
             if (index !== -1) {
                 clearHoverReturnTimer();
                 if (!isCardPinnedRef.current && selectedCardIndexRef.current !== index) {
-                    // 从列表首次指到卡片 0ms 瞬开；已有预览卡时对快速向右滑往 Sidebar 的经过卡做 170ms menu-aim 防误触，常规切卡 35ms 丝滑切换
-                    const dwellMs =
-                        selectedCardIndexRef.current === -1
-                            ? 0
-                            : meta?.movingTowardSidebar
-                              ? 170
-                              : 35;
-                    if (dwellMs === 0) {
-                        activateCardDetail(index);
-                    } else {
-                        hoverSwitchTimerRef.current = setTimeout(() => {
-                            hoverSwitchTimerRef.current = null;
-                            if (
-                                !isCardPinnedRef.current &&
-                                !isPointerInSidebarRef.current &&
-                                hoveredCanvasCardRef.current === index
-                            ) {
-                                activateCardDetail(index);
-                            }
-                        }, dwellMs);
-                    }
+                    activateCardDetail(index);
                 }
             } else if (!isCardPinnedRef.current && selectedCardIndexRef.current !== -1) {
-                scheduleHoverReturnToList(260);
+                scheduleHoverReturnToList(180);
             }
         },
-        [
-            isMobile,
-            processingStage,
-            clearHoverSwitchTimer,
-            clearHoverReturnTimer,
-            activateCardDetail,
-            scheduleHoverReturnToList,
-        ]
+        [isMobile, processingStage, clearHoverReturnTimer, activateCardDetail, scheduleHoverReturnToList]
     );
 
     const handleCanvasCardClick = useCallback(
         (index: number) => {
-            clearHoverSwitchTimer();
             clearHoverReturnTimer();
             if (index === -1) {
                 isCardPinnedRef.current = false;
@@ -446,8 +399,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             if (isCardPinnedRef.current && selectedCardIndexRef.current === index) {
                 isCardPinnedRef.current = false;
                 setIsCardPinned(false);
-                if (hoveredCanvasCardRef.current === -1 && !isPointerInSidebarRef.current) {
-                    scheduleHoverReturnToList(260);
+                if (hoveredCanvasCardRef.current === -1) {
+                    scheduleHoverReturnToList(180);
                 }
             } else {
                 isCardPinnedRef.current = true;
@@ -456,7 +409,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             }
         },
         [
-            clearHoverSwitchTimer,
             clearHoverReturnTimer,
             setSelectedCardIndex,
             isMobile,
@@ -465,23 +417,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             scheduleHoverReturnToList,
         ]
     );
-
-    const handleSidebarMouseEnter = useCallback(() => {
-        isPointerInSidebarRef.current = true;
-        clearHoverSwitchTimer();
-        clearHoverReturnTimer();
-    }, [clearHoverSwitchTimer, clearHoverReturnTimer]);
-
-    const handleSidebarMouseLeave = useCallback(() => {
-        isPointerInSidebarRef.current = false;
-        if (
-            !isCardPinnedRef.current &&
-            selectedCardIndexRef.current !== -1 &&
-            hoveredCanvasCardRef.current === -1
-        ) {
-            scheduleHoverReturnToList(260);
-        }
-    }, [scheduleHoverReturnToList]);
 
     const handlePinCurrentCard = useCallback(() => {
         clearHoverReturnTimer();
@@ -494,8 +429,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         const nextPinned = !isCardPinnedRef.current;
         isCardPinnedRef.current = nextPinned;
         setIsCardPinned(nextPinned);
-        if (!nextPinned && hoveredCanvasCardRef.current === -1 && !isPointerInSidebarRef.current) {
-            scheduleHoverReturnToList(260);
+        if (!nextPinned && hoveredCanvasCardRef.current === -1) {
+            scheduleHoverReturnToList(180);
         }
     }, [clearHoverReturnTimer, scheduleHoverReturnToList]);
 
@@ -1697,8 +1632,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             isCardPinned={isCardPinned}
                             onTogglePin={handleTogglePin}
                             onPinCard={handlePinCurrentCard}
-                            onSidebarMouseEnter={handleSidebarMouseEnter}
-                            onSidebarMouseLeave={handleSidebarMouseLeave}
                         />
                     </div>
                 )}

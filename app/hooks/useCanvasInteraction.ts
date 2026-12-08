@@ -1,16 +1,12 @@
 import { useRef, useCallback } from 'react';
 import { RecognizedCard } from '../types';
 
-export interface HoverCardMeta {
-    movingTowardSidebar?: boolean;
-}
-
 interface UseCanvasInteractionProps {
     originalImage: HTMLImageElement | null;
     recognizedCards: RecognizedCard[];
     selectedCardIndex: number;
     onSelectCard: (index: number) => void;
-    onHoverCard?: (index: number, meta?: HoverCardMeta) => void;
+    onHoverCard?: (index: number) => void;
     enableHover?: boolean;
 }
 
@@ -42,7 +38,6 @@ export function useCanvasInteraction({
         moved: false,
     });
     const lastHoveredIndexRef = useRef<number>(-1);
-    const lastPointerSampleRef = useRef<{ x: number; y: number; t: number } | null>(null);
 
     const findCardAtEvent = useCallback(
         (e: React.MouseEvent): number => {
@@ -97,18 +92,6 @@ export function useCanvasInteraction({
         (e: React.MouseEvent<HTMLCanvasElement>) => {
             if (!enableHover || !originalImage || recognizedCards.length === 0) return;
 
-            const now = performance.now();
-            let movingTowardSidebar = false;
-            const prev = lastPointerSampleRef.current;
-            if (prev) {
-                const dt = Math.max(1, now - prev.t);
-                const vx = (e.clientX - prev.x) / dt;
-                const vy = (e.clientY - prev.y) / dt;
-                // 向右上方/右下方斜滑前往右侧 Sidebar 的经典扇区（vx > 450px/s 且以向右分量为主）
-                movingTowardSidebar = vx > 0.45 && vx > Math.abs(vy) * 0.85;
-            }
-            lastPointerSampleRef.current = { x: e.clientX, y: e.clientY, t: now };
-
             if (pointerDownRef.current.active) {
                 const dist = Math.hypot(
                     e.clientX - pointerDownRef.current.x,
@@ -124,7 +107,7 @@ export function useCanvasInteraction({
             const hoveredIdx = findCardAtEvent(e);
             if (hoveredIdx !== lastHoveredIndexRef.current) {
                 lastHoveredIndexRef.current = hoveredIdx;
-                onHoverCard?.(hoveredIdx, { movingTowardSidebar });
+                onHoverCard?.(hoveredIdx);
             }
         },
         [enableHover, originalImage, recognizedCards.length, findCardAtEvent, onHoverCard]
@@ -150,7 +133,6 @@ export function useCanvasInteraction({
     const handleMouseLeave = useCallback(() => {
         pointerDownRef.current.active = false;
         pointerDownRef.current.moved = false;
-        lastPointerSampleRef.current = null;
         if (!enableHover) return;
         if (lastHoveredIndexRef.current !== -1) {
             lastHoveredIndexRef.current = -1;

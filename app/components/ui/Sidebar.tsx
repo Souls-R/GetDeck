@@ -42,8 +42,6 @@ interface SidebarProps {
     isCardPinned?: boolean;
     onTogglePin?: () => void;
     onPinCard?: () => void;
-    onSidebarMouseEnter?: () => void;
-    onSidebarMouseLeave?: () => void;
 }
 
 // 格式化卡片描述文字，在①②③等效果编号前添加换行
@@ -82,8 +80,6 @@ export default function Sidebar({
     isCardPinned = true,
     onTogglePin,
     onPinCard,
-    onSidebarMouseEnter,
-    onSidebarMouseLeave,
 }: SidebarProps) {
     const { t, locale } = useTranslation();
     const [isSourcePanelExpanded, setIsSourcePanelExpanded] = useState(false);
@@ -130,11 +126,7 @@ export default function Sidebar({
     const currentMatch = selectedCard?.matches?.[selectedCard.selectedMatchIndex];
 
     return (
-        <div
-            onMouseEnter={onSidebarMouseEnter}
-            onMouseLeave={onSidebarMouseLeave}
-            className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden"
-        >
+        <div className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden">
             {/* Search panel */}
             {searchMode && (
                 <CardSearchPanel
