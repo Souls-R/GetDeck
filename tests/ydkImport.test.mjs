@@ -940,3 +940,64 @@ test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto
     );
     assert.ok(zoomRoi && zoomRoi.x1 >= 300, 'must trigger Stage-2 zoom ROI when coarse finds missed grid cards inside large frame');
 });
+
+test('evaluateDeckDiagnostics marks ONLY single-section over_three_copies (including alt-art via konami_id) as blocking', async () => {
+    const mdRegJson = await readFile(new URL('../public/md_regulation.json', import.meta.url), 'utf8');
+    const mdRegDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${mdRegJson};`).toString('base64')}`;
+    const cardNameSrc = (await readFile(new URL('../app/i18n/cardName.ts', import.meta.url), 'utf8'))
+        .replace("'../utils/cardApi'", `'${cardApiDataUrl}'`);
+    const cardNameJs = ts.transpileModule(cardNameSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const cardNameDataUrl = `data:text/javascript;base64,${Buffer.from(cardNameJs).toString('base64')}`;
+
+    const diagSrc = (await readFile(new URL('../app/utils/deckDiagnostics.ts', import.meta.url), 'utf8'))
+        .replace("'../../public/md_regulation.json'", `'${mdRegDataUrl}'`)
+        .replace("'../i18n/cardName'", `'${cardNameDataUrl}'`);
+    const diagJs = ts.transpileModule(diagSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const { evaluateDeckDiagnostics } = await import(
+        `data:text/javascript;base64,${Buffer.from(diagJs).toString('base64')}`
+    );
+
+    const makeCard = (idx, id, name) => ({
+        index: idx,
+        box: { x1: 10, y1: 10, x2: 60, y2: 80, conf: 0.95 },
+        matches: [{ id, name, distance: 12, cardType: 'standard', dbHash: '' }],
+        selectedMatchIndex: 0,
+        hashStandard: '',
+        hashPendulum: '',
+    });
+
+    // 2x canonical 12950 ("灰流丽") + 2x alt-art 3891 (even if given distinct placeholder names, unified by konami_id=12950)
+    // + 1x forbidden card + under-40 main deck -> ONLY over_three_copies is blocking!
+    const cards = [
+        makeCard(0, 12950, '灰流丽'),
+        makeCard(1, 12950, '灰流丽'),
+        makeCard(2, 3891, '灰流丽(异画)'),
+        makeCard(3, 3891, '灰流丽(异画)'),
+        makeCard(4, 4844, '强欲之壶'),
+    ];
+    const infoMap = {
+        '灰流丽': { konami_id: 12950, password: 14558127, card_type: 'Monster', name: { zh: '灰流丽' }, text: {} },
+        '灰流丽(异画)': { konami_id: 12950, password: 0, card_type: 'Monster', name: { zh: '灰流丽' }, text: {} },
+        '强欲之壶': { konami_id: 4844, password: 55144522, card_type: 'Spell', name: { zh: '强欲之壶' }, text: {} },
+    };
+
+    const res = evaluateDeckDiagnostics(cards, infoMap, {
+        sourceType: 'ydk',
+        locale: 'zh',
+        regulationOverride: { '4844': 0 },
+    });
+
+    const overThree = res.risks.find((r) => r.category === 'over_three_copies');
+    assert.ok(overThree, 'must detect 4 copies across original + alt-art via canonical konami_id');
+    assert.equal(overThree.blocking, true, 'over_three_copies must be blocking');
+
+    const nonOverThree = res.risks.filter((r) => r.category !== 'over_three_copies');
+    assert.ok(nonOverThree.length >= 2, 'should still include main_under_40 and md_forbidden');
+    for (const r of nonOverThree) {
+        assert.ok(!r.blocking, `risk ${r.category} must remain non-blocking`);
+    }
+});

@@ -230,6 +230,7 @@ function pickLangs(obj: any): { zh?: string; ja?: string; en?: string } {
 
 function buildCardInfo(apiCard: any, zhName: string): CardInfo {
   return {
+    konami_id: typeof apiCard.konami_id === 'number' ? apiCard.konami_id : undefined,
     password: apiCard.password,
     card_type: apiCard.card_type,
     property: apiCard.property,

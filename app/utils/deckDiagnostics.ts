@@ -40,6 +40,7 @@ export interface DeckRiskItem {
     id: string;
     category: DeckRiskCategory;
     severity: AnomalySeverity;
+    blocking?: boolean;
     cardIndices: number[];
     cardNames?: string[];
     count?: number;
@@ -573,7 +574,8 @@ export function evaluateDeckDiagnostics(
     let extraCount = 0;
     let infoLoadedCount = 0;
 
-    // Group copies by canonical identity (password if available, else raw match.name)
+    // Group copies by canonical identity (konami_id -> password -> raw match.name)
+    // and track per-section (main vs extra) counts so single-section >3 copies matches Konami Neuron's exact rule
     const identityGroups = new Map<
         string,
         {
@@ -582,23 +584,33 @@ export function evaluateDeckDiagnostics(
             cids: Set<number>;
         }
     >();
+    const sectionIdentityGroups = new Map<
+        string,
+        {
+            displayName: string;
+            indices: number[];
+        }
+    >();
 
     recognizedCards.forEach((card, idx) => {
         const match = card.matches[card.selectedMatchIndex];
         if (!match) return;
         const info = cardInfoMap[match.name];
+        const isExtra = Boolean(info && isExtraCardInfo(info));
         if (info) {
             infoLoadedCount++;
-            if (isExtraCardInfo(info)) extraCount++;
+            if (isExtra) extraCount++;
             else mainCount++;
         } else {
             mainCount++;
         }
 
         const key =
-            info?.password && info.password > 0
-                ? `pw:${info.password}`
-                : `name:${match.name}`;
+            info?.konami_id && info.konami_id > 0
+                ? `cid:${info.konami_id}`
+                : info?.password && info.password > 0
+                  ? `pw:${info.password}`
+                  : `name:${match.name}`;
         const displayName = getLocalizedCardName(info, match.name, locale);
         const existing = identityGroups.get(key);
         if (existing) {
@@ -609,6 +621,17 @@ export function evaluateDeckDiagnostics(
                 displayName,
                 indices: [idx],
                 cids: new Set([match.id]),
+            });
+        }
+
+        const sectionKey = `${isExtra ? 'extra' : 'main'}:${key}`;
+        const existingSec = sectionIdentityGroups.get(sectionKey);
+        if (existingSec) {
+            existingSec.indices.push(idx);
+        } else {
+            sectionIdentityGroups.set(sectionKey, {
+                displayName,
+                indices: [idx],
             });
         }
     });
@@ -855,20 +878,20 @@ export function evaluateDeckDiagnostics(
         });
     }
 
-    // 2. Copy count (> 3) & Master Duel Banlist checks
+    // 2. Single-section copy count (> 3) & Master Duel Banlist checks
     const overThreeItems: { name: string; count: number; indices: number[] }[] = [];
     const forbiddenItems: { name: string; indices: number[] }[] = [];
     const limitExceededItems: { name: string; count: number; limit: number; indices: number[] }[] = [];
 
-    for (const group of identityGroups.values()) {
-        const copies = group.indices.length;
+    for (const secGroup of sectionIdentityGroups.values()) {
+        const copies = secGroup.indices.length;
         if (copies > 3) {
             overThreeItems.push({
-                name: `${group.displayName} ×${copies}`,
+                name: `${secGroup.displayName} ×${copies}`,
                 count: copies,
-                indices: group.indices,
+                indices: secGroup.indices,
             });
-            for (const idx of group.indices) {
+            for (const idx of secGroup.indices) {
                 pushAnomaly(idx, {
                     code: 'over_three_copies',
                     severity: 'high',
@@ -877,6 +900,10 @@ export function evaluateDeckDiagnostics(
                 });
             }
         }
+    }
+
+    for (const group of identityGroups.values()) {
+        const copies = group.indices.length;
 
         // Check unpacked Master Duel regulation
         let mdLimit: number | undefined;
@@ -1014,6 +1041,7 @@ export function evaluateDeckDiagnostics(
             id: 'over_three_copies',
             category: 'over_three_copies',
             severity: 'high',
+            blocking: true,
             cardIndices: overThreeItems.flatMap((x) => x.indices),
             cardNames: overThreeItems.map((x) => x.name),
         });

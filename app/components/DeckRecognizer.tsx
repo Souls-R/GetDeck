@@ -1709,6 +1709,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                     isSubmitting={isGeneratingDeckCode}
                     onClose={() => setRiskModal(prev => ({ ...prev, open: false }))}
                     onConfirm={() => {
+                        if (riskModal.risks.some((r) => r.blocking)) return;
                         void executeDeckCodeRequest(riskModal.mode);
                     }}
                     onLocateCard={(idx) => {

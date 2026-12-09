@@ -89,6 +89,7 @@ export default function DeckRiskModal({
     };
 
     const hasHigh = risks.some((r) => r.severity === 'high');
+    const hasBlocking = risks.some((r) => Boolean(r.blocking));
 
     return (
         <div
@@ -124,7 +125,7 @@ export default function DeckRiskModal({
                             {t('deckRisk.modalTitle', { count: risks.length })}
                         </h3>
                         <p className="text-xs text-(--foreground-muted) mt-1 leading-relaxed">
-                            {t('deckRisk.modalSubtitle')}
+                            {hasBlocking ? t('deckRisk.modalSubtitleBlocking') : t('deckRisk.modalSubtitle')}
                         </p>
                     </div>
                 </div>
@@ -182,7 +183,7 @@ export default function DeckRiskModal({
                     })}
                 </div>
 
-                {/* 底部操作栏：不阻断用户继续生成 */}
+                {/* 底部操作栏：仅单区同名 >3 张硬阻断，其余风险允许用户继续生成 */}
                 <div className="px-5 py-3.5 border-t border-(--card-border) bg-(--background-secondary)/40 flex items-center justify-end gap-2.5 shrink-0">
                     <button
                         type="button"
@@ -194,9 +195,12 @@ export default function DeckRiskModal({
                     </button>
                     <button
                         type="button"
-                        disabled={isSubmitting}
-                        onClick={onConfirm}
-                        className="px-4 py-2 rounded-xl bg-(--primary) hover:bg-(--primary-hover) text-white text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                        disabled={isSubmitting || hasBlocking}
+                        onClick={() => {
+                            if (hasBlocking || isSubmitting) return;
+                            onConfirm();
+                        }}
+                        className="px-4 py-2 rounded-xl bg-(--primary) hover:bg-(--primary-hover) text-white text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-(--primary)"
                     >
                         {isSubmitting && (
                             <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -215,7 +219,7 @@ export default function DeckRiskModal({
                                 />
                             </svg>
                         )}
-                        <span>{t('deckRisk.proceedBtn')}</span>
+                        <span>{hasBlocking ? t('deckRisk.proceedBlockedBtn') : t('deckRisk.proceedBtn')}</span>
                     </button>
                 </div>
             </div>

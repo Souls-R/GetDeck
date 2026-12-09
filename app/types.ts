@@ -32,6 +32,7 @@ export interface CardHashEntry {
 }
 
 export interface CardInfo {
+  konami_id?: number;
   password: number;
   card_type: string;
   property?: string;
