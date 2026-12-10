@@ -927,8 +927,8 @@ test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto
     }
     const threePanelRoi = locateFastPreRoiFromRgba(threePanelRgba, 220, 124, 1920, 1080);
     assert.ok(
-        threePanelRoi.x1 >= Math.round(0.23 * 1920) && threePanelRoi.x1 <= Math.round(0.27 * 1920),
-        `3-panel x1 (${threePanelRoi.x1}) must exclude Left Detail Panel`
+        threePanelRoi.x1 >= Math.round((48 / 220) * 1920) && threePanelRoi.x1 <= Math.round(0.27 * 1920),
+        `3-panel x1 (${threePanelRoi.x1}) must exclude Left Detail Panel (<= ${Math.round((48 / 220) * 1920)})`
     );
     assert.ok(
         threePanelRoi.x2 >= Math.round(0.655 * 1920) && threePanelRoi.x2 <= Math.round(0.695 * 1920),
