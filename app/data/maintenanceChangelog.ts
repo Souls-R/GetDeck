@@ -18,9 +18,9 @@ export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
         date: '2026.12.10',
         items: [
             {
-                zh: '跟进 Konami 接口版本更新并新增版本号自动自愈机制，恢复卡组码生成服务',
-                ja: 'Konami 側の API バージョン更新への対応およびバージョン自動追従仕組みを追加し、デッキコード生成サービスを復旧',
-                en: 'Synced with Konami API version update and added automatic version self-healing to restore deck-code generation',
+                zh: '更新了卡组码接口版本',
+                ja: 'デッキコードAPIのバージョンを更新',
+                en: 'Updated deck-code API version',
             },
         ],
     },
