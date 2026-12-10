@@ -327,12 +327,12 @@ export function useRecognition(): UseRecognitionReturn {
             let activeRegion = preRoi;
             let pass1 = await runYoloOnRegion(activeRegion);
 
-            // 若快路径预裁窗口在极端异形排版上检出过少 (< 12 张)，自动回退全图推理兜底
+            // 若快路径预裁窗口在极端异形排版上检出过少 (< 12 张)，自动回退全图推理兜底（仅当全图严检有效内点严格更多时才替换，避免被三栏右侧卡库粗检噪声覆盖）
             if (!isManualCrop && preRoiAreaRatio < 0.85 && pass1.strictBoxes.length < 12) {
                 const fullPass = await runYoloOnRegion(fullRegion);
                 if (
-                    filterGridInliers(fullPass.coarseBoxes).length >
-                    filterGridInliers(pass1.coarseBoxes).length
+                    filterGridInliers(fullPass.strictBoxes).length >
+                    filterGridInliers(pass1.strictBoxes).length
                 ) {
                     activeRegion = fullRegion;
                     pass1 = fullPass;
@@ -399,13 +399,15 @@ export function useRecognition(): UseRecognitionReturn {
                 ctx.canvas.width = vw;
                 ctx.canvas.height = vh;
                 ctx.drawImage(img, viewCrop.x1, viewCrop.y1, vw, vh, 0, 0, vw, vh);
-                sortedBoxes = sortedBoxes.map((b) => ({
-                    ...b,
-                    x1: Math.max(0, Math.min(vw, b.x1 - viewCrop.x1)),
-                    y1: Math.max(0, Math.min(vh, b.y1 - viewCrop.y1)),
-                    x2: Math.max(0, Math.min(vw, b.x2 - viewCrop.x1)),
-                    y2: Math.max(0, Math.min(vh, b.y2 - viewCrop.y1)),
-                }));
+                sortedBoxes = sortedBoxes
+                    .map((b) => ({
+                        ...b,
+                        x1: Math.max(0, Math.min(vw, b.x1 - viewCrop.x1)),
+                        y1: Math.max(0, Math.min(vh, b.y1 - viewCrop.y1)),
+                        x2: Math.max(0, Math.min(vw, b.x2 - viewCrop.x1)),
+                        y2: Math.max(0, Math.min(vh, b.y2 - viewCrop.y1)),
+                    }))
+                    .filter((b) => b.x2 - b.x1 >= 8 && b.y2 - b.y1 >= 10);
                 pendingFocusedImagePromise = canvasToImageAsync(ctx.canvas).catch(() => img);
             } else {
                 ctx.canvas.width = img.width;

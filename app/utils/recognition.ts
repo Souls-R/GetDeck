@@ -112,8 +112,8 @@ export function locateFastPreRoiFromRgba(
     while (tx0 < sw * 0.42 && isUniformCol(tx0, ty0, ty1)) tx0++;
     while (tx1 > sw * 0.58 && isUniformCol(tx1 - 1, ty0, ty1)) tx1--;
 
-    ty0 = Math.max(0, ty0 - 1);
-    ty1 = Math.min(sh, ty1 + 1);
+    ty0 = Math.max(0, ty0 - 2);
+    ty1 = Math.min(sh, ty1 + 2);
     tx0 = Math.max(0, tx0 - 1);
     tx1 = Math.min(sw, tx1 + 1);
 
@@ -160,6 +160,7 @@ export function locateFastPreRoiFromRgba(
             const e1 = bandEnergy(x, b0, b1);
             const e2 = bandEnergy(x, b1, b2);
             const e3 = bandEnergy(x, b2, b3);
+            const maxBand = Math.max(e1, e2, e3);
             const midVal =
                 e1 >= e2
                     ? e2 >= e3
@@ -172,29 +173,31 @@ export function locateFastPreRoiFromRgba(
                       : e2 >= e3
                         ? e3
                         : e2;
-            rawCol[x] = midVal;
+            // 75% 中位数抑制左侧单卡详情栏，25% 峰值保留仅 1-2 行的未满编中心卡组信号
+            rawCol[x] = midVal * 0.75 + maxBand * 0.25;
         }
 
-        const smoothRadius = subW >= 120 ? 2 : 1;
-        const maxGap = subW >= 120 ? 2 : 1;
+        // 采用紧凑 3 点核 [0.25, 0.5, 0.25] 平滑，防止 5 点均值将 MD 三栏构筑界面的窄暗色分界槽（5-7px）抹平粘连
         const smooth = new Float32Array(sw);
         let maxScore = 0;
         for (let x = tx0; x < tx1; x++) {
-            let acc = 0;
-            let cnt = 0;
-            for (let k = -smoothRadius; k <= smoothRadius; k++) {
-                const nx = x + k;
-                if (nx >= tx0 && nx < tx1) {
-                    acc += rawCol[nx];
-                    cnt++;
-                }
+            let acc = rawCol[x] * 0.5;
+            let wsum = 0.5;
+            if (x - 1 >= tx0) {
+                acc += rawCol[x - 1] * 0.25;
+                wsum += 0.25;
             }
-            smooth[x] = acc / Math.max(1, cnt);
+            if (x + 1 < tx1) {
+                acc += rawCol[x + 1] * 0.25;
+                wsum += 0.25;
+            }
+            smooth[x] = acc / wsum;
             if (smooth[x] > maxScore) maxScore = smooth[x];
         }
 
         if (maxScore > 8) {
-            const thresh = maxScore * 0.24;
+            const thresh = maxScore * 0.34;
+            const maxGap = 1;
             const segs: [number, number][] = [];
             let curStart = -1;
             let gap = 0;
@@ -213,21 +216,61 @@ export function locateFastPreRoiFromRgba(
             }
             if (curStart !== -1) segs.push([curStart, tx1 - gap]);
 
-            let bestSeg: [number, number] | null = null;
-            let bestEnergy = -1;
-            for (const [s0, s1] of segs) {
+            const minPanelW = Math.max(4, Math.floor(subW * 0.08));
+            const panelSegs = segs.filter(([s0, s1]) => s1 - s0 >= minPanelW);
+
+            let bestIdx = -1;
+            let bestRank = -1;
+            for (let i = 0; i < panelSegs.length; i++) {
+                const [s0, s1] = panelSegs[i];
+                const segW = s1 - s0;
                 let sum = 0;
                 for (let x = s0; x < s1; x++) sum += smooth[x];
-                if (sum > bestEnergy) {
-                    bestEnergy = sum;
-                    bestSeg = [s0, s1];
+                const avgE = sum / Math.max(1, segW);
+                // 宽度主导评分：10-12 列主卡组区（占宽 ~40-60%）始终优于左侧详情栏（~21-31%）与右侧卡片列表（~27%）
+                const rank = Math.pow(segW, 1.35) * Math.sqrt(Math.max(0, avgE));
+                if (rank > bestRank) {
+                    bestRank = rank;
+                    bestIdx = i;
                 }
             }
 
-            if (bestSeg && bestSeg[1] - bestSeg[0] >= subH * 0.45) {
-                const padCols = Math.ceil(subH * 0.08);
-                wx0 = Math.max(tx0, bestSeg[0] - padCols);
-                wx1 = Math.min(tx1, bestSeg[1] + padCols);
+            if (bestIdx !== -1) {
+                const [s0, s1] = panelSegs[bestIdx];
+                if (s1 - s0 >= subH * 0.42) {
+                    const padCols = Math.ceil(subH * 0.07);
+                    let leftLim = tx0;
+                    let rightLim = tx1;
+
+                    // 若左右紧邻其他 UI 面板（如左侧卡片详情栏、右侧「卡片列表」卡库栏），外扩边界严格停在两面板之间的暗色波谷中心，绝不越界切入邻栏产生半张残卡
+                    if (bestIdx > 0) {
+                        const prevEnd = panelSegs[bestIdx - 1][1];
+                        let vLeft = prevEnd;
+                        let minV = Infinity;
+                        for (let x = prevEnd; x <= s0; x++) {
+                            if (smooth[x] < minV) {
+                                minV = smooth[x];
+                                vLeft = x;
+                            }
+                        }
+                        leftLim = Math.max(leftLim, vLeft);
+                    }
+                    if (bestIdx + 1 < panelSegs.length) {
+                        const nextStart = panelSegs[bestIdx + 1][0];
+                        let vRight = s1;
+                        let minV = Infinity;
+                        for (let x = s1; x <= nextStart; x++) {
+                            if (smooth[x] < minV) {
+                                minV = smooth[x];
+                                vRight = x;
+                            }
+                        }
+                        rightLim = Math.min(rightLim, vRight);
+                    }
+
+                    wx0 = Math.max(leftLim, s0 - padCols);
+                    wx1 = Math.min(rightLim, s1 + padCols);
+                }
             }
         }
     } else if (aspect < 0.72) {
@@ -549,15 +592,29 @@ export function filterGridInliers(boxes: Box[]): Box[] {
 }
 
 /**
- * 剔除全屏截图中误混入结果集的左侧巨大卡片预览框（面积 > 中位数 2.0 倍且脱离卡组网格）
+ * 剔除全屏截图中误混入结果集的左侧巨大卡片预览框、边缘裁切半张残框与微型场外 UI 图标
  */
 export function stripGiantPreviewBoxes(boxes: Box[]): Box[] {
-    if (boxes.length < 15) return boxes;
-    const medArea = median(boxes.map((b) => (b.x2 - b.x1) * (b.y2 - b.y1)));
-    if (medArea <= 0) return boxes;
-    return boxes.filter((b) => {
-        const area = (b.x2 - b.x1) * (b.y2 - b.y1);
-        return area <= medArea * 2.05;
+    if (boxes.length < 10) return boxes;
+    const valid = boxes.filter((b) => b.x2 - b.x1 > 4 && b.y2 - b.y1 > 6);
+    if (valid.length < 10) return valid;
+    const medW = median(valid.map((b) => b.x2 - b.x1));
+    const medH = median(valid.map((b) => b.y2 - b.y1));
+    const medArea = median(valid.map((b) => (b.x2 - b.x1) * (b.y2 - b.y1)));
+    if (medArea <= 0 || medW <= 0 || medH <= 0) return valid;
+    return valid.filter((b) => {
+        const w = b.x2 - b.x1;
+        const h = b.y2 - b.y1;
+        const area = w * h;
+        const aspect = w / Math.max(1, h);
+        return (
+            area >= medArea * 0.42 &&
+            area <= medArea * 2.05 &&
+            w >= medW * 0.55 &&
+            h >= medH * 0.55 &&
+            aspect >= 0.42 &&
+            aspect <= 0.98
+        );
     });
 }
 

@@ -903,7 +903,39 @@ test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto
         'wide pre-cropped Extra-Deck / Main-only image must remain 100% unclipped'
     );
 
-    // 3. stripGiantPreviewBoxes removes 3x-area left preview card while keeping all 60+15 grid cards
+    // 2d. 3-panel 16:9 MD Deck Editor (Left Card Detail [3..23%] + Center Deck [26.5..66%] + Right Card Trunk [69.5..96%]):
+    // must isolate Center Deck and stop strictly inside both dark vertical gutters without bleeding into Right Card Trunk
+    const threePanelRgba = new Uint8Array(220 * 124 * 4);
+    for (let y = 0; y < 124; y++) {
+        for (let x = 0; x < 220; x++) {
+            const p = (y * 220 + x) * 4;
+            const inLeftPreviewArt = x >= 8 && x <= 48 && y >= 18 && y <= 55;
+            const inCenterDeck = x >= 58 && x <= 145 && y >= 18 && y <= 114;
+            const inRightTrunk = x >= 153 && x <= 211 && y >= 22 && y <= 114;
+            if (inLeftPreviewArt || inCenterDeck || inRightTrunk) {
+                const edge = x % 9 === 0 || y % 14 === 0;
+                threePanelRgba[p] = edge ? 235 : 170;
+                threePanelRgba[p + 1] = edge ? 195 : 75;
+                threePanelRgba[p + 2] = edge ? 65 : 195;
+            } else {
+                threePanelRgba[p] = 12;
+                threePanelRgba[p + 1] = 18;
+                threePanelRgba[p + 2] = 30;
+            }
+            threePanelRgba[p + 3] = 255;
+        }
+    }
+    const threePanelRoi = locateFastPreRoiFromRgba(threePanelRgba, 220, 124, 1920, 1080);
+    assert.ok(
+        threePanelRoi.x1 >= Math.round(0.23 * 1920) && threePanelRoi.x1 <= Math.round(0.27 * 1920),
+        `3-panel x1 (${threePanelRoi.x1}) must exclude Left Detail Panel`
+    );
+    assert.ok(
+        threePanelRoi.x2 >= Math.round(0.655 * 1920) && threePanelRoi.x2 <= Math.round(0.695 * 1920),
+        `3-panel x2 (${threePanelRoi.x2}) must stop inside right gutter before Right Card Trunk`
+    );
+
+    // 3. stripGiantPreviewBoxes removes 3x-area left preview card AND half-sliced border slivers while keeping all 60 grid cards
     const gridBoxes = [];
     for (let r = 0; r < 6; r++) {
         for (let c = 0; c < 10; c++) {
@@ -917,7 +949,8 @@ test('Auto-ROI pre-locator, preview stripper, conditional Stage-2 zoom, and auto
         }
     }
     const giantPreview = { x1: 43, y1: 104, x2: 139, y2: 231, conf: 0.72 };
-    const stripped = stripGiantPreviewBoxes([giantPreview, ...gridBoxes]);
+    const halfSlicedRightTrunkSliver = { x1: 910, y1: 174, x2: 928, y2: 247, conf: 0.91 };
+    const stripped = stripGiantPreviewBoxes([giantPreview, halfSlicedRightTrunkSliver, ...gridBoxes]);
     assert.equal(stripped.length, 60);
 
     // 4. computeAutoViewCrop trims dead left space on 1024x742, but returns null on already-cropped 560x600 image
