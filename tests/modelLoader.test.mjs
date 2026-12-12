@@ -46,6 +46,14 @@ test('first download is verified; subsequent visits return cached model immediat
     assert.equal(calls[0].options.cache, 'no-store');
 });
 
+test('foreground download reports verification before initialization and never rounds up to 100%', async () => {
+    const events = [];
+    await loadModel(manifest, value => events.push(value));
+    assert.deepEqual(events.map(e => e.stage), ['cache', 'download', 'download', 'verify', 'initialize']);
+    assert.equal(events[2].percent, 99);
+    assert.equal(events[3].percent, null);
+});
+
 test('SWR updates to new version in background and replaces the old cached model', async () => {
     await loadModel(manifest, () => {});
     current = { ...manifest, version: 'v2', url: 'https://models.test/model.onnx?v=2' };

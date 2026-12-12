@@ -1,5 +1,6 @@
 import type * as ortTypes from 'onnxruntime-web/wasm';
 import type { Database, get_phash_raw } from 'core-wasm';
+import { createRecognitionProgress } from './recognitionProgress';
 import manifest from '../../public/model-manifest.json';
 import { fetchBytesWithStallTimeout, isLikelyChinaClient, isPageHidden, isTransientStreamError, waitUntilPageVisible } from './browserSafe';
 import { loadCardDataRawText } from './cardDataLoader';
@@ -16,7 +17,6 @@ const ORT_VERSION = '1.23.2';
 const ORT_WASM_FILENAME = 'ort-wasm-simd-threaded.wasm';
 const ORT_MJS_PATH = `/ort-wasm-simd-threaded.${ORT_VERSION}.js`;
 const ORT_WASM_CACHE_NAME = 'getdeck-ort-wasm-v1';
-const EXPECTED_ORT_WASM_BYTES = 11_905_541;
 
 let pending: Promise<Runtime> | null = null;
 let coreInit: Promise<typeof import('core-wasm')> | null = null;
@@ -46,7 +46,7 @@ function isValidWasmBinary(buffer: ArrayBuffer): boolean {
 }
 
 async function loadOrtWasmBinary(
-    onDownloadProgress?: (received: number, total: number) => void,
+    onDownloadProgress?: (received: number) => void,
 ): Promise<ArrayBuffer> {
     if (ortWasmBinaryPromise) return ortWasmBinaryPromise;
 
@@ -89,6 +89,7 @@ async function loadOrtWasmBinary(
                     await waitUntilPageVisible();
                 }
                 const init: RequestInit = candidate.url.startsWith('/') ? {} : { mode: 'cors' };
+                onDownloadProgress?.(0);
                 const bytes = await fetchBytesWithStallTimeout(candidate.url, {
                     init,
                     connectTimeoutMs: candidate.connectTimeoutMs,
@@ -134,50 +135,16 @@ async function initCoreWasm(): Promise<typeof import('core-wasm')> {
 }
 
 async function loadRecognitionRuntimeOnce(): Promise<Runtime> {
-        // Track combined download progress across best.onnx and ort-wasm-simd-threaded.wasm.
-        const dlState = {
-            modelActive: false,
-            modelReceived: 0,
-            modelTotal: 0,
-            wasmActive: false,
-            wasmReceived: 0,
-            wasmTotal: 0,
-        };
-
-        const emitCombinedDownload = () => {
-            const received = (dlState.modelActive ? dlState.modelReceived : 0)
-                + (dlState.wasmActive ? dlState.wasmReceived : 0);
-            const total = (dlState.modelActive ? dlState.modelTotal : 0)
-                + (dlState.wasmActive ? dlState.wasmTotal : 0);
-            report({
-                stage: 'download',
-                percent: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null,
-            });
-        };
-
-        const onModelProgress = (p: ModelProgress) => {
-            if (p.stage === 'download') {
-                dlState.modelActive = true;
-                dlState.modelReceived = p.received ?? dlState.modelReceived;
-                dlState.modelTotal = p.total ?? dlState.modelTotal;
-                emitCombinedDownload();
-            } else if (!dlState.wasmActive) {
-                report(p);
-            }
-        };
-
-        const onWasmProgress = (received: number, total: number) => {
-            dlState.wasmActive = true;
-            dlState.wasmReceived = received;
-            dlState.wasmTotal = total > 0 ? total : Math.max(received, EXPECTED_ORT_WASM_BYTES);
-            emitCombinedDownload();
-        };
+        const progress = createRecognitionProgress(report);
 
         const tasks = [
             import('onnxruntime-web/wasm'),
             initCoreWasm(),
-            loadOrtWasmBinary(onWasmProgress),
-            loadModel(manifest, onModelProgress),
+            loadOrtWasmBinary(progress.onWasmProgress).then(buffer => {
+                progress.onWasmReady();
+                return buffer;
+            }),
+            loadModel(manifest, progress.onModelProgress),
             loadCardDataRawText(),
         ] as const;
 

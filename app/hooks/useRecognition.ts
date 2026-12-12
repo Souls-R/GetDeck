@@ -179,10 +179,14 @@ export function useRecognition(): UseRecognitionReturn {
         const unsubscribe = subscribeRuntime(({ stage, percent }) => {
             setModelDownloadProgress(stage === 'download' ? (percent ?? 0) : null);
             const translate = translationRef.current;
-            setStatusText(stage === 'download'
-                ? (percent === null ? translate('recognition.downloadingModel')
-                    : translate('recognition.downloadingModelProgress', { progress: percent }))
-                : translate(stage === 'cache' ? 'recognition.readingModelCache' : 'recognition.initializingEngine'));
+            const label = {
+                cache: 'recognition.readingModelCache',
+                download: 'recognition.downloadingModel',
+                verify: 'recognition.verifyingModel',
+                prepare: 'recognition.loadingModel',
+                initialize: 'recognition.initializingEngine',
+            } as const;
+            setStatusText(translate(label[stage]));
         });
 
         // Pre-hydrate persisted card detail cache from IndexedDB into memory (~2ms) unconditionally.

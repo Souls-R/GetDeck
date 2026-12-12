@@ -14,7 +14,7 @@ export interface ModelManifest {
 }
 
 export type ModelProgress = {
-    stage: 'cache' | 'download' | 'initialize';
+    stage: 'cache' | 'download' | 'verify' | 'prepare' | 'initialize';
     percent: number | null;
     received?: number;
     total?: number;
@@ -166,7 +166,7 @@ async function downloadVerifiedModel(
     manifest: ModelManifest,
     fallback: ModelManifest,
     timeouts: Required<ModelLoaderTimeouts>,
-    onProgress?: (received: number, total: number) => void,
+    report?: (progress: ModelProgress) => void,
 ): Promise<ArrayBuffer> {
     const hasSameOrigin = manifest.version === fallback.version && manifest.sha256 === fallback.sha256;
     const orderedUrls = manifest.chinaUrl
@@ -199,13 +199,18 @@ async function downloadVerifiedModel(
             const init: RequestInit = candidate.url.startsWith('/')
                 ? { cache: 'no-store' }
                 : { mode: 'cors', cache: 'no-store' };
+            report?.({ stage: 'download', percent: 0, received: 0, total: 0 });
             const downloaded = await fetchBufferWithStallTimeout(
                 candidate.url,
                 init,
                 candidate.connectMs,
                 candidate.stallMs,
-                onProgress,
+                (received, total) => report?.({
+                    stage: 'download', received, total,
+                    percent: total && received <= total ? Math.min(99, Math.floor(received * 100 / total)) : null,
+                }),
             );
+            report?.({ stage: 'verify', percent: null, received: downloaded.byteLength, total: downloaded.byteLength });
             const modelBuffer = isTarGzUrl(candidate.url)
                 ? await extractOnnxFromTarGz(downloaded)
                 : downloaded;
@@ -302,15 +307,7 @@ export async function loadModel(
         if (cached) await bestEffort(() => cache.delete(key));
     }
 
-    report({ stage: 'download', percent: 0, received: 0, total: 0 });
-    const buffer = await downloadVerifiedModel(manifest, fallback, timeouts, (received, total) => {
-        report({
-            stage: 'download',
-            percent: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null,
-            received,
-            total,
-        });
-    });
+    const buffer = await downloadVerifiedModel(manifest, fallback, timeouts, report);
 
     if (cache) {
         await saveModelToCache(cache, manifest, buffer);
