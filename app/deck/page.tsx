@@ -277,7 +277,7 @@ function CardInspector({
 }
 
 function DeckContent() {
-    const { t, locale } = useTranslation();
+    const { t, locale, localeReady } = useTranslation();
     const router = useRouter();
     const searchParams = useSearchParams();
     const deckCodeParam = searchParams.get('code');
@@ -395,14 +395,15 @@ function DeckContent() {
             return;
         }
         let cancelled = false;
+        if (!localeReady) return;
         const uniqueCids = [...new Set(allCards)];
-        fetchCardInfoByCids(uniqueCids).then((map) => {
+        fetchCardInfoByCids(uniqueCids, locale).then((map) => {
             if (!cancelled) setCardInfoMap({ ...cidCardInfoCache, ...map });
         });
         return () => {
             cancelled = true;
         };
-    }, [allCards]);
+    }, [allCards, locale, localeReady]);
 
     // PC 端后台空闲预热整套卡组唯一大图，消除首次悬浮切换卡图时的网络等待
     useEffect(() => {
@@ -516,7 +517,7 @@ function DeckContent() {
             const infoMap =
                 Object.keys(cardInfoMap).length > 0
                     ? cardInfoMap
-                    : await fetchCardInfoByCids(allCards);
+                    : await fetchCardInfoByCids(allCards, locale);
 
             const toPasswords = (ids: string[]) =>
                 ids
@@ -553,7 +554,7 @@ function DeckContent() {
         } finally {
             setIsExportingYdk(false);
         }
-    }, [isExportingYdk, deckData, cardInfoMap, allCards, mainDeck, extraDeck, sideDeck]);
+    }, [isExportingYdk, deckData, cardInfoMap, allCards, mainDeck, extraDeck, sideDeck, locale]);
 
     const getName = useCallback(
         (cid: string) => {

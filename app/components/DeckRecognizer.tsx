@@ -554,7 +554,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             }
 
             // Batch fetch by passwords
-            const resultMap = await fetchCardInfoByPasswords(allPasswords);
+            const resultMap = await fetchCardInfoByPasswords(allPasswords, locale);
 
             // Also load card_data.json map to get proper zh names
             const cardDataMap = await loadCardDataMap();
@@ -626,7 +626,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             console.error('YDK 导入失败:', error);
             setProcessingStage('idle');
         }
-    }, [resetHoverLockState, resetState, setProcessingStage, recognition, isMobile]);
+    }, [resetHoverLockState, resetState, setProcessingStage, recognition, isMobile, locale]);
 
     useEffect(() => {
         const handlePaste = (e: ClipboardEvent) => {
@@ -746,20 +746,6 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
         // 恢复识别结果
         recognition.setRecognizedCards(history.recognizedCards);
-
-        // 加载缺失的卡片信息到缓存
-        const missingEntries: { id: number; name: string }[] = [];
-        for (const c of history.recognizedCards) {
-            const m = c.matches[c.selectedMatchIndex];
-            if (m && !globalCardInfoCache[m.name]) {
-                missingEntries.push({ id: m.id, name: m.name });
-            }
-        }
-        if (missingEntries.length > 0) {
-            fetchCardInfoBatch(missingEntries).then(() => {
-                recognition.setRecognizedCards([...history.recognizedCards]);
-            });
-        }
 
         // 设置处理阶段为完成
         setProcessingStage('done');
@@ -1168,9 +1154,9 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             }
         }
         if (missingEntries.length > 0) {
-            await fetchCardInfoBatch(missingEntries);
+            await fetchCardInfoBatch(missingEntries, locale);
         }
-    }, [recognizedCards]);
+    }, [recognizedCards, locale]);
 
     const executeDeckCodeRequest = useCallback(async (mode: 'code' | 'share') => {
         if (isGeneratingDeckCode) return;
@@ -1287,7 +1273,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                     missingEntries.push({ id: m.id, name: m.name });
                 }
             }
-            if (missingEntries.length > 0) await fetchCardInfoBatch(missingEntries);
+            if (missingEntries.length > 0) await fetchCardInfoBatch(missingEntries, locale);
 
             const mainDeck: number[] = [];
             const extraDeck: number[] = [];
@@ -1325,7 +1311,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         } finally {
             setIsExportingYdk(false);
         }
-    }, [recognizedCards, isExportingYdk]);
+    }, [recognizedCards, isExportingYdk, locale]);
 
     const getCroppedImg = (sourceImg: HTMLImageElement, pixelCrop: any): Promise<HTMLImageElement> => {
         return new Promise((resolve, reject) => {

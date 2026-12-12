@@ -30,6 +30,7 @@ function interpolate(template: string, vars?: Record<string, string | number>): 
 
 interface I18nContextValue {
   locale: Locale;
+  localeReady: boolean;
   setLocale: (locale: Locale) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }
@@ -55,11 +56,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   // Always start with 'zh' to match static HTML during hydration and avoid mismatches/storage crashes.
   const [locale, setLocaleState] = useState<Locale>('zh');
 
+  const [localeReady, setLocaleReady] = useState(false);
+
   useEffect(() => {
     const resolved = resolveClientLocale();
     if (resolved !== 'zh') {
       setLocaleState(resolved);
     }
+    setLocaleReady(true);
     if (document.body.dataset.i18nHide) {
       delete document.body.dataset.i18nHide;
     }
@@ -90,7 +94,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [locale]);
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t }}>
+    <I18nContext.Provider value={{ locale, localeReady, setLocale, t }}>
       {children}
     </I18nContext.Provider>
   );

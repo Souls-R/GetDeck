@@ -21,7 +21,7 @@ import {
     type ImageRect,
 } from '../utils/recognition';
 import { getCardImageUrl } from '../config';
-import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo, ensureCardInfoCacheHydrated } from '../utils/cardApi';
+import { globalCardInfoCache, fetchCardInfo as apiFetchCardInfo, ensureCardInfoCacheHydrated, fetchCardInfoBatch, hasCardLocale } from '../utils/cardApi';
 import { autoRefineRecognizedCardsByMdSort } from '../utils/deckDiagnostics';
 import { getRecognitionRuntime, subscribeRuntime, type Runtime } from '../utils/recognitionRuntime';
 import { isPageHidden, shouldSkipIdleWarmup, waitUntilPageVisible } from '../utils/browserSafe';
@@ -249,6 +249,7 @@ export function useRecognition(): UseRecognitionReturn {
     const resetState = useCallback(() => {
         setRecognizedCards([]);
         setSelectedCardIndex(-1);
+        latestRequestedNameRef.current = null;
         setSelectedCardInfo(null);
         setAutoCropPercent(null);
         setProcessingStage('idle');
@@ -256,9 +257,32 @@ export function useRecognition(): UseRecognitionReturn {
         setProcessingVisual(null);
     }, []);
 
+    // Restored decks and language changes need translations even for already-known CIDs.
+    useEffect(() => {
+        if (processingStage !== 'done' || !recognizedCards.length) return;
+        const entries = new Map<string, { name: string; id: number }>();
+        for (const card of recognizedCards) {
+            for (const match of card.matches) {
+                if (match.id > 0 && !hasCardLocale(globalCardInfoCache[match.name], locale)) {
+                    entries.set(match.name, match);
+                }
+            }
+        }
+        if (!entries.size) return;
+        let cancelled = false;
+        void fetchCardInfoBatch([...entries.values()], locale).then(() => {
+            if (cancelled) return;
+            const selected = recognizedCards[selectedCardIndex];
+            const name = selected?.matches[selected.selectedMatchIndex]?.name;
+            if (name && globalCardInfoCache[name]) setSelectedCardInfo(globalCardInfoCache[name]);
+            setCardInfoVersion(v => v + 1);
+        });
+        return () => { cancelled = true; };
+    }, [locale, processingStage, recognizedCards, selectedCardIndex]);
+
     // 获取卡片信息
     const fetchCardInfo = useCallback(async (name: string, id: number, updateUI: boolean = true) => {
-        if (globalCardInfoCache[name]) {
+        if (hasCardLocale(globalCardInfoCache[name], localeRef.current)) {
             if (updateUI && name === latestRequestedNameRef.current) {
                 setSelectedCardInfo(globalCardInfoCache[name]);
                 setIsDetailLoading(false);
@@ -269,7 +293,7 @@ export function useRecognition(): UseRecognitionReturn {
         if (updateUI) setIsDetailLoading(true);
 
         try {
-            const data = await apiFetchCardInfo(name, id);
+            const data = await apiFetchCardInfo(name, id, localeRef.current);
             setCardInfoVersion(v => v + 1);
 
             if (updateUI && name === latestRequestedNameRef.current) {
@@ -526,14 +550,13 @@ export function useRecognition(): UseRecognitionReturn {
                     }
                 }
             }
-            const { fetchCardInfoBatch } = await import('../utils/cardApi');
-            await fetchCardInfoBatch(Array.from(primaryEntries.values()));
+            await fetchCardInfoBatch(Array.from(primaryEntries.values()), localeRef.current);
 
             // Bump version so consumers immediately re-render with localized names & diagnostics
             setCardInfoVersion(v => v + 1);
 
             if (altEntries.size > 0) {
-                void fetchCardInfoBatch(Array.from(altEntries.values()))
+                void fetchCardInfoBatch(Array.from(altEntries.values()), localeRef.current)
                     .then(() => {
                         setRecognizedCards((prev) => {
                             if (prev.length !== finalResults.length) return prev;

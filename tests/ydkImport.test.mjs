@@ -129,7 +129,7 @@ test('normalizeYdkPassword strips leading zeros and rejects invalid lines', () =
     assert.equal(normalizeYdkPassword(''), null);
 });
 
-test('CID, batch, individual, password and fallback lookups all request the same three languages', async () => {
+test('CID, batch, individual, password and fallback lookups all request just the current language', async () => {
     await fetchCardInfoBatch([{ id: 4007, name: 'Blue-Eyes' }]);
     await fetchCardInfo('Dark Magician', 4041);
     await fetchCardInfoByCids([5000]);
@@ -138,9 +138,104 @@ test('CID, batch, individual, password and fallback lookups all request the same
     assert.deepEqual(queries.map(q => q.ids), [[4007], [4041], [5000], [423585, 14558128], [12950]]);
     assert.equal(queries[3].id_type, 'password');
     for (const query of queries) {
-        assert.deepEqual(query.langs, ['zh-CN', 'ja', 'en']);
+        assert.deepEqual(query.langs, ['zh-CN']);
         assert.equal(query.lang, undefined);
     }
+});
+
+function localizedResponse(lang, ids = [12950]) {
+    const cards = {};
+    for (const cid of ids) {
+        cards[cid] = {
+            konami_id: cid, password: 14558127, card_type: 'Monster',
+            name: { [lang]: 'name-' + lang }, text: { [lang]: 'text-' + lang },
+            pendulum_effect: { [lang]: 'pe-' + lang },
+        };
+    }
+    return Response.json({ cards });
+}
+
+test('rapid language changes coalesce matching CIDs, merge out of order and survive a reload', async () => {
+    const stored = new Map();
+    setCardInfoPersistenceAdapterForTests({
+        async loadAll() { return structuredClone([...stored.values()]); },
+        async saveMany(_, records) { for (const r of records) stored.set(r.cid, structuredClone(r)); },
+    });
+    const pending = new Map();
+    const calls = [];
+    globalThis.fetch = async (_, options) => {
+        const { langs, ids } = JSON.parse(options.body);
+        calls.push([langs, ids]);
+        return new Promise(resolve => pending.set(langs[0], resolve));
+    };
+    const en = fetchCardInfoByCids([12950], 'en');
+    const ja = fetchCardInfo('灰流丽', 12950, 'ja');
+    const enAgain = fetchCardInfo('灰流丽', 12950, 'en');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [[['en'],[12950]], [['ja'],[12950]]]);
+    pending.get('ja')(localizedResponse('ja'));
+    const info = await ja;
+    pending.get('en')(localizedResponse('en'));
+    await Promise.all([en,enAgain]);
+    assert.deepEqual(info.text, { ja:'text-ja', en:'text-en' });
+    assert.equal(info.name.zh, '灰流丽');
+    assert.deepEqual(info.pendulum_effect, { ja:'pe-ja', en:'pe-en' });
+    resetCardInfoMemoryCacheForTests();
+    await fetchCardInfoByPasswords(['14558127'],'en');
+    await fetchCardInfoByCids([12950],'ja');
+    assert.equal(calls.length,2);
+    globalThis.fetch = async (_,options) => {
+        assert.deepEqual(JSON.parse(options.body).langs, ['zh-CN']);
+        return localizedResponse('zh-CN');
+    };
+    const merged = await fetchCardInfo('灰流丽',12950,'zh');
+    assert.deepEqual(merged.text, { zh:'text-zh-CN', ja:'text-ja', en:'text-en' });
+    assert.equal(merged.name.en, 'name-en');
+    assert.equal(merged.name.ja, 'name-ja');
+});
+
+test('legacy trilingual records stay usable and an absent translation only counts after a successful query', async () => {
+    setCardInfoPersistenceAdapterForTests({
+        async loadAll() { return [{cid:'4007',name:'old',password:1,cardInfo:{password:1,name:{zh:'old'},text:{en:'existing'}}}]; },
+        async saveMany() {},
+    });
+    for (const locale of ['zh','en','ja']) await fetchCardInfo('old',4007,locale);
+    assert.equal(fetchCalls.length,0);
+    let requests = 0;
+    globalThis.fetch = async () => {
+        requests++;
+        return Response.json({cards:{12950:{konami_id:12950,password:14558127,card_type:'Monster',name:{},text:{}}}});
+    };
+    await fetchCardInfo('灰流丽',12950,'ja');
+    await fetchCardInfoByCids([12950],'ja');
+    assert.equal(requests,1);
+    await fetchCardInfoByCids([12950],'en');
+    assert.equal(requests,2);
+});
+
+test('known alt-art passwords reuse their CID for translations without another external lookup', async () => {
+    const first = await fetchCardInfoByPasswords(['14558128'], 'zh');
+    assert.equal(first.get('14558128').konamiId, 12950);
+    fetchCalls = [];
+    const second = await fetchCardInfoByPasswords(['14558128'], 'ja');
+    assert.equal(second.get('14558128').cardInfo.name.ja, '灰流うらら');
+    await fetchCardInfoByPasswords(['14558128'], 'zh');
+    assert.deepEqual(fetchCalls.map(c => c.body), [{ids:[12950], langs:['ja']}]);
+});
+
+test('only missing CIDs load after a language switch; more than 200 IDs are chunked', async () => {
+    const sent = [];
+    globalThis.fetch = async (_, options) => {
+        const {langs,ids} = JSON.parse(options.body);
+        sent.push([langs,ids]);
+        return localizedResponse(langs[0],ids);
+    };
+    const ids = Array.from({length:205},(_,i)=>4000+i);
+    await fetchCardInfoByCids(ids,'en');
+    await fetchCardInfoByCids([4000],'ja');
+    await fetchCardInfoByCids([4000,4001,4002],'ja');
+    await fetchCardInfoByCids(ids,'en');
+    assert.deepEqual(sent,[[['en'],ids.slice(0,200)],[['en'],ids.slice(200)],[['ja'],[4000]],[['ja'],[4001,4002]]]);
 });
 
 test('fetchCardInfoByPasswords resolves leading-zero passcodes, alt-art artid via ygocdb, and preserves unknown passcodes', async () => {

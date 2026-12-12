@@ -40,7 +40,7 @@ export default function ShareModal({ isOpen, onClose, deckCode, recognizedCards 
             }
         }
         if (entries.length > 0) {
-            await fetchCardInfoBatch(entries);
+            await fetchCardInfoBatch(entries, locale);
         }
     };
 

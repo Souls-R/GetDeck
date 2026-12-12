@@ -8,7 +8,12 @@ import { getCardInfoPersistenceAdapter, PersistedCardRecord } from './cardInfoCa
 export const globalCardInfoCache: Record<string, CardInfo> = {};
 export const cidCardInfoCache: Record<string, CardInfo> = {};
 const passwordCardInfoCache = new Map<string, { name: string; konamiId: number; password: number; cardInfo: CardInfo }>();
-const pendingRequests: Record<string, Promise<void> | undefined> = {};
+const pendingCards = new Map<string, Promise<Record<string, any>>>();
+const extraPasswordsByCid = new Map<string, Set<string>>();
+
+export function hasCardLocale(info: CardInfo | undefined, locale: Locale): boolean {
+  return !!info && (!info.loadedLangs || info.loadedLangs.includes(locale));
+}
 
 let activeVersionHash: string = bundledCardDataManifest.targetHash;
 let hydrationPromise: Promise<void> | null = null;
@@ -32,7 +37,11 @@ function indexPersistedRecord(rec: PersistedCardRecord): void {
     };
     const canonPw = normalizeYdkPassword(String(rec.password || rec.cardInfo.password));
     if (canonPw) passwordCardInfoCache.set(canonPw, entry);
-    if (Array.isArray(rec.extraPasswords)) {
+    if (rec.extraPasswords?.length || extraPasswordsByCid.has(cidStr)) {
+      const extras = extraPasswordsByCid.get(cidStr) ?? new Set<string>();
+      for (const pw of rec.extraPasswords ?? []) extras.add(pw);
+      extraPasswordsByCid.set(cidStr, extras);
+      rec.extraPasswords = [...extras];
       for (const epw of rec.extraPasswords) {
         const normExtra = normalizeYdkPassword(String(epw));
         if (normExtra) passwordCardInfoCache.set(normExtra, entry);
@@ -49,6 +58,8 @@ export async function ensureCardInfoCacheHydrated(versionHashOverride?: string):
     for (const k of Object.keys(globalCardInfoCache)) delete globalCardInfoCache[k];
     for (const k of Object.keys(cidCardInfoCache)) delete cidCardInfoCache[k];
     passwordCardInfoCache.clear();
+    pendingCards.clear();
+    extraPasswordsByCid.clear();
   }
   if (!hydrationPromise) {
     hydrationPromise = (async () => {
@@ -67,6 +78,8 @@ export function resetCardInfoMemoryCacheForTests(versionHash?: string): void {
   for (const k of Object.keys(globalCardInfoCache)) delete globalCardInfoCache[k];
   for (const k of Object.keys(cidCardInfoCache)) delete cidCardInfoCache[k];
   passwordCardInfoCache.clear();
+  pendingCards.clear();
+  extraPasswordsByCid.clear();
 }
 
 function persistRecordsInBackground(records: PersistedCardRecord[]): void {
@@ -79,12 +92,33 @@ function persistRecordsInBackground(records: PersistedCardRecord[]): void {
 
 const API_QUERY_PATH = '/cards/query';
 
-function queryCards(ids: number[], idType?: 'password') {
-  return fetchApi(API_QUERY_PATH, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, langs: ['zh-CN', 'ja', 'en'], id_type: idType }),
-  });
+// Coalesce overlapping lookups per locale. A late response can only fill its own language.
+async function queryCards(ids: number[], locale: Locale, idType: 'cid' | 'password' = 'cid') {
+  const key = (id: number) => `${idType}:${locale}:${id}`;
+  const missing = [...new Set(ids)].filter(id => !pendingCards.has(key(id)));
+  for (let i = 0; i < missing.length; i += 200) {
+    const batch = missing.slice(i, i + 200);
+    const request = fetchApi(API_QUERY_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ids: batch, langs: [locale === 'zh' ? 'zh-CN' : locale],
+        id_type: idType === 'password' ? idType : undefined,
+      }),
+    }).then(async res => {
+      if (!res.ok) throw new Error(`Card query HTTP ${res.status}`);
+      return (await res.json()).cards ?? {};
+    }).finally(() => {
+      for (const id of batch) if (pendingCards.get(key(id)) === request) pendingCards.delete(key(id));
+    });
+    for (const id of batch) pendingCards.set(key(id), request);
+  }
+  const cards: Record<string, any> = {};
+  await Promise.all(ids.map(async id => {
+    const response = await pendingCards.get(key(id));
+    if (response?.[id]) cards[id] = response[id];
+  }));
+  return cards;
 }
 
 const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
@@ -231,14 +265,11 @@ export function getCardBadges(info: CardInfo, locale: Locale): string[] {
   return badges;
 }
 
-// API uses 'zh-CN', frontend uses 'zh'. Pick {zh, ja, en} from API multilingual object.
-function pickLangs(obj: any): { zh?: string; ja?: string; en?: string } {
-  if (!obj) return {};
-  return { zh: obj['zh-CN'], ja: obj.ja, en: obj.en };
-}
-
-function buildCardInfo(apiCard: any, zhName: string): CardInfo {
-  return {
+function buildCardInfo(apiCard: any, fallbackName: string, locale: Locale, cid: string): CardInfo {
+  const key = locale === 'zh' ? 'zh-CN' : locale;
+  // Keep references shared by name, CID, password and open detail panels.
+  const previous = cidCardInfoCache[cid] ?? cidCardInfoCache[String(apiCard.konami_id)];
+  const info: CardInfo = previous ?? {
     konami_id: typeof apiCard.konami_id === 'number' ? apiCard.konami_id : undefined,
     password: apiCard.password,
     card_type: apiCard.card_type,
@@ -251,20 +282,28 @@ function buildCardInfo(apiCard: any, zhName: string): CardInfo {
     def: apiCard.def,
     link_arrows: apiCard.link_arrows,
     pendulum_scale: apiCard.pendulum_scale,
-    name: { zh: zhName, ja: apiCard.name?.ja, en: apiCard.name?.en },
-    text: pickLangs(apiCard.text),
-    pendulum_effect: apiCard.pendulum_effect ? pickLangs(apiCard.pendulum_effect) : undefined,
+    name: { zh: fallbackName }, text: {}, loadedLangs: [],
   };
+  if (apiCard.name?.[key]) info.name[locale] = apiCard.name[key];
+  if (apiCard.text?.[key]) info.text[locale] = apiCard.text[key];
+  if (apiCard.pendulum_effect?.[key]) {
+    info.pendulum_effect ??= {};
+    info.pendulum_effect[locale] = apiCard.pendulum_effect[key];
+  }
+  // Also remember a successful response without a translation.
+  if (info.loadedLangs && !info.loadedLangs.includes(locale)) info.loadedLangs.push(locale);
+  cidCardInfoCache[cid] = info;
+  return info;
 }
 
-export async function fetchCardInfoBatch(entries: { id: number; name: string }[]): Promise<void> {
+export async function fetchCardInfoBatch(entries: { id: number; name: string }[], locale: Locale = 'zh'): Promise<void> {
   await ensureCardInfoCacheHydrated();
 
   const toFetch: { id: number; name: string }[] = [];
   for (const e of entries) {
-    if (globalCardInfoCache[e.name]) continue;
+    if (hasCardLocale(globalCardInfoCache[e.name], locale)) continue;
     const cidKey = String(Number(e.id));
-    if (cidCardInfoCache[cidKey]) {
+    if (hasCardLocale(cidCardInfoCache[cidKey], locale)) {
       globalCardInfoCache[e.name] = cidCardInfoCache[cidKey];
       continue;
     }
@@ -275,20 +314,18 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
   const ids = [...new Set(toFetch.map(e => e.id).filter(id => Number.isFinite(id) && id > 0))];
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await queryCards(ids);
-    const data = await res.json();
-    const cards = data.cards || {};
+    const cards = await queryCards(ids, locale);
     for (const entry of toFetch) {
       const cidKey = String(entry.id);
       const apiCard = cards[cidKey];
       if (apiCard) {
-        const info = buildCardInfo(apiCard, entry.name);
+        const info = buildCardInfo(apiCard, entry.name, locale, cidKey);
         globalCardInfoCache[entry.name] = info;
-        cidCardInfoCache[cidKey] = info;
+        if (!info.name.zh) info.name.zh = entry.name;
         if (info.password > 0) {
           toPersist.push({ cid: cidKey, name: entry.name, password: info.password, cardInfo: info });
         }
-      } else {
+      } else if (!globalCardInfoCache[entry.name]) {
         // Card not in API — store a minimal in-memory fallback only (never persisted to IndexedDB)
         globalCardInfoCache[entry.name] = {
           password: 0, card_type: 'Monster',
@@ -302,52 +339,8 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
   }
 }
 
-export async function fetchCardInfo(name: string, id: number): Promise<CardInfo | null> {
-  if (globalCardInfoCache[name]) return globalCardInfoCache[name];
-
-  await ensureCardInfoCacheHydrated();
-  if (globalCardInfoCache[name]) return globalCardInfoCache[name];
-  const cidKey = String(Number(id));
-  if (cidCardInfoCache[cidKey]) {
-    globalCardInfoCache[name] = cidCardInfoCache[cidKey];
-    return cidCardInfoCache[cidKey];
-  }
-
-  if (pendingRequests[name]) {
-    await pendingRequests[name];
-    return globalCardInfoCache[name] || null;
-  }
-
-  const numId = Number(id);
-  const promise = (async () => {
-    try {
-      const res = await queryCards([numId]);
-      const data = await res.json();
-      const apiCard = data.cards?.[String(numId)];
-      if (apiCard) {
-        const info = buildCardInfo(apiCard, name);
-        globalCardInfoCache[name] = info;
-        cidCardInfoCache[cidKey] = info;
-        if (info.password > 0 && numId > 0) {
-          persistRecordsInBackground([{ cid: cidKey, name, password: info.password, cardInfo: info }]);
-        }
-      } else {
-        globalCardInfoCache[name] = {
-          password: 0, card_type: 'Monster',
-          name: { zh: name }, text: {},
-        } as CardInfo;
-      }
-    } catch (e) {
-      console.error('fetchCardInfo failed:', e);
-    }
-  })();
-
-  pendingRequests[name] = promise;
-  try {
-    await promise;
-  } finally {
-    delete pendingRequests[name];
-  }
+export async function fetchCardInfo(name: string, id: number, locale: Locale = 'zh'): Promise<CardInfo | null> {
+  await fetchCardInfoBatch([{ name, id }], locale);
   return globalCardInfoCache[name] || null;
 }
 
@@ -524,7 +517,7 @@ async function resolveMissingPasswordViaYgocdb(pw: string): Promise<any | null> 
 }
 
 export async function fetchCardInfoByPasswords(
-  passwords: string[]
+  passwords: string[], locale: Locale = 'zh'
 ): Promise<Map<string, { name: string; konamiId: number; password: number; cardInfo: CardInfo }>> {
   const result = new Map<string, { name: string; konamiId: number; password: number; cardInfo: CardInfo }>();
   if (passwords.length === 0) return result;
@@ -535,26 +528,29 @@ export async function fetchCardInfoByPasswords(
   if (uniqueNormPws.length === 0) return result;
 
   await ensureCardInfoCacheHydrated();
+  // Already-resolved passwords (including alt art) only need a translation by CID.
+  const translations: { id: number; name: string }[] = [];
   for (const pw of uniqueNormPws) {
     const cached = passwordCardInfoCache.get(pw);
-    if (cached) {
-      result.set(pw, cached);
+    if (!cached) continue;
+    result.set(pw, cached);
+    if (!hasCardLocale(cached.cardInfo, locale)) {
+      translations.push({ id: cached.konamiId, name: cached.name });
     }
   }
+  if (translations.length) await fetchCardInfoBatch(translations, locale);
 
   const uncachedPws = uniqueNormPws.filter(pw => !result.has(pw));
   const toPersist: PersistedCardRecord[] = [];
 
   if (uncachedPws.length > 0) {
     try {
-      const res = await queryCards(uncachedPws.map(Number), 'password');
-      const data = await res.json();
-      const cards = data.cards || {};
+      const cards = await queryCards(uncachedPws.map(Number), locale, 'password');
       for (const [pw, apiCard] of Object.entries(cards) as [string, any][]) {
         const normKey = normalizeYdkPassword(pw) || pw;
         const konamiId = Number(apiCard.konami_id) || Number(normKey);
-        const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.en || normKey;
-        const info = buildCardInfo(apiCard, zhName);
+        const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.ja || apiCard.name?.en || normKey;
+        const info = buildCardInfo(apiCard, zhName, locale, String(konamiId));
         result.set(normKey, { name: zhName, konamiId, password: info.password, cardInfo: info });
         if (konamiId > 0 && info.password > 0) {
           toPersist.push({
@@ -586,14 +582,12 @@ export async function fetchCardInfoByPasswords(
       }
     }
 
-    // Upgrade resolved ygocdb hits with full multilingual CardInfo via Konami CID where available
-    const cids = [...new Set(resolvedHits.map(x => Number(x.hit.cid)).filter(cid => cid > 0 && !cidCardInfoCache[String(cid)]))];
+    // Upgrade resolved ygocdb hits with localized CardInfo via Konami CID where available
+    const cids = [...new Set(resolvedHits.map(x => Number(x.hit.cid)).filter(cid => cid > 0 && !hasCardLocale(cidCardInfoCache[String(cid)], locale)))];
     let apiByCid: Record<string, any> = {};
     if (cids.length > 0) {
       try {
-        const res = await queryCards(cids);
-        const data = await res.json();
-        apiByCid = data.cards || {};
+        apiByCid = await queryCards(cids, locale);
       } catch {
         // Fall back to ygocdb fields below
       }
@@ -603,7 +597,7 @@ export async function fetchCardInfoByPasswords(
       const cid = Number(hit.cid);
       const cachedByCid = cid > 0 ? cidCardInfoCache[String(cid)] : null;
       const apiCard = cid > 0 ? apiByCid[String(cid)] : null;
-      if (cachedByCid) {
+      if (cachedByCid && (!apiCard || hasCardLocale(cachedByCid, locale))) {
         const zhName = hit.md_name || hit.cn_name || cachedByCid.name?.zh || pw;
         result.set(pw, { name: zhName, konamiId: cid, password: cachedByCid.password, cardInfo: cachedByCid });
         toPersist.push({
@@ -615,7 +609,7 @@ export async function fetchCardInfoByPasswords(
         });
       } else if (apiCard) {
         const zhName = hit.md_name || hit.cn_name || apiCard.name?.['zh-CN'] || apiCard.name?.en || pw;
-        const info = buildCardInfo(apiCard, zhName);
+        const info = buildCardInfo(apiCard, zhName, locale, String(cid));
         result.set(pw, { name: zhName, konamiId: cid, password: info.password, cardInfo: info });
         if (cid > 0 && info.password > 0) {
           toPersist.push({
@@ -676,7 +670,7 @@ async function resolveMissingCidViaYgocdb(cid: number): Promise<any | null> {
 }
 
 export async function fetchCardInfoByCids(
-  cids: (string | number)[]
+  cids: (string | number)[], locale: Locale = 'zh'
 ): Promise<Record<string, CardInfo>> {
   await ensureCardInfoCacheHydrated();
 
@@ -685,28 +679,23 @@ export async function fetchCardInfoByCids(
       .map((raw) => Number(String(raw).trim()))
       .filter((cid) => Number.isSafeInteger(cid) && cid > 0)
   )];
-  const missingCids = uniqueNumericCids.filter((cid) => !cidCardInfoCache[String(cid)]);
+  const missingCids = uniqueNumericCids.filter((cid) => !hasCardLocale(cidCardInfoCache[String(cid)], locale));
   if (missingCids.length === 0) return cidCardInfoCache;
 
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await queryCards(missingCids);
-    if (res.ok) {
-      const data = await res.json();
-      const cards = data.cards || {};
-      for (const cid of missingCids) {
-        const key = String(cid);
-        const apiCard = cards[key];
-        if (apiCard) {
-          const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.ja || apiCard.name?.en || key;
-          const info = buildCardInfo(apiCard, zhName);
-          cidCardInfoCache[key] = info;
-          if (zhName && !globalCardInfoCache[zhName]) {
-            globalCardInfoCache[zhName] = info;
-          }
-          if (info.password > 0) {
-            toPersist.push({ cid: key, name: zhName, password: info.password, cardInfo: info });
-          }
+    const cards = await queryCards(missingCids, locale);
+    for (const cid of missingCids) {
+      const key = String(cid);
+      const apiCard = cards[key];
+      if (apiCard) {
+        const zhName = apiCard.name?.['zh-CN'] || apiCard.name?.zh || apiCard.name?.ja || apiCard.name?.en || key;
+        const info = buildCardInfo(apiCard, locale === 'zh' ? zhName : '', locale, key);
+        if (zhName && !globalCardInfoCache[zhName]) {
+          globalCardInfoCache[zhName] = info;
+        }
+        if (info.password > 0) {
+          toPersist.push({ cid: key, name: zhName, password: info.password, cardInfo: info });
         }
       }
     }

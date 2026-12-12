@@ -99,7 +99,7 @@ interface ChangelogProps {
 }
 
 export default function Changelog({ initialUpdates }: ChangelogProps) {
-    const { t, locale } = useTranslation();
+    const { t, locale, localeReady } = useTranslation();
     const [activeTab, setActiveTab] = useState<'cards' | 'site'>('cards');
     const [recentUpdates, setRecentUpdates] = useState<ChangelogUpdateEntry[]>(() => initialUpdates?.slice(0, 5) ?? []);
     const [loading, setLoading] = useState(() => !initialUpdates);
@@ -134,7 +134,7 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
 
     // 展开时批量获取卡片信息
     useEffect(() => {
-        if (activeTab !== 'cards' || expandedIndices.size === 0 || recentUpdates.length === 0) return;
+        if (!localeReady || activeTab !== 'cards' || expandedIndices.size === 0 || recentUpdates.length === 0) return;
         const entries: { id: number; name: string }[] = [];
         expandedIndices.forEach(idx => {
             const update = recentUpdates[idx];
@@ -143,8 +143,8 @@ export default function Changelog({ initialUpdates }: ChangelogProps) {
             for (const c of update.updated_cards) entries.push({ id: c.id, name: c.name });
         });
         if (entries.length === 0) return;
-        fetchCardInfoBatch(entries).then(() => setCardsFetched(n => n + 1));
-    }, [activeTab, expandedIndices, recentUpdates]);
+        fetchCardInfoBatch(entries, locale).then(() => setCardsFetched(n => n + 1));
+    }, [activeTab, expandedIndices, recentUpdates, locale, localeReady]);
 
     // 根据 URL hash 切换标签并滚动到锚点
     useEffect(() => {

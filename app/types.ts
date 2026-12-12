@@ -32,6 +32,8 @@ export interface CardHashEntry {
 }
 
 export interface CardInfo {
+  // Absent on legacy records fetched with all three languages.
+  loadedLangs?: ('zh' | 'ja' | 'en')[];
   konami_id?: number;
   password: number;
   card_type: string;
