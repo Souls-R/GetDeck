@@ -129,6 +129,20 @@ test('normalizeYdkPassword strips leading zeros and rejects invalid lines', () =
     assert.equal(normalizeYdkPassword(''), null);
 });
 
+test('CID, batch, individual, password and fallback lookups all request the same three languages', async () => {
+    await fetchCardInfoBatch([{ id: 4007, name: 'Blue-Eyes' }]);
+    await fetchCardInfo('Dark Magician', 4041);
+    await fetchCardInfoByCids([5000]);
+    await fetchCardInfoByPasswords(['00423585', '14558128']);
+    const queries = fetchCalls.filter(c => c.url.endsWith('/cards/query')).map(c => c.body);
+    assert.deepEqual(queries.map(q => q.ids), [[4007], [4041], [5000], [423585, 14558128], [12950]]);
+    assert.equal(queries[3].id_type, 'password');
+    for (const query of queries) {
+        assert.deepEqual(query.langs, ['zh-CN', 'ja', 'en']);
+        assert.equal(query.lang, undefined);
+    }
+});
+
 test('fetchCardInfoByPasswords resolves leading-zero passcodes, alt-art artid via ygocdb, and preserves unknown passcodes', async () => {
     const map = await fetchCardInfoByPasswords(['00423585', '14558128', '65741787', '99999991']);
 

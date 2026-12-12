@@ -78,6 +78,15 @@ function persistRecordsInBackground(records: PersistedCardRecord[]): void {
 }
 
 const API_QUERY_PATH = '/cards/query';
+
+function queryCards(ids: number[], idType?: 'password') {
+  return fetchApi(API_QUERY_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, langs: ['zh-CN', 'ja', 'en'], id_type: idType }),
+  });
+}
+
 const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
 
 export function normalizeYdkPassword(raw: string): string | null {
@@ -266,11 +275,7 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
   const ids = [...new Set(toFetch.map(e => e.id).filter(id => Number.isFinite(id) && id > 0))];
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await fetchApi(API_QUERY_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids }),
-    });
+    const res = await queryCards(ids);
     const data = await res.json();
     const cards = data.cards || {};
     for (const entry of toFetch) {
@@ -316,11 +321,7 @@ export async function fetchCardInfo(name: string, id: number): Promise<CardInfo 
   const numId = Number(id);
   const promise = (async () => {
     try {
-      const res = await fetchApi(API_QUERY_PATH, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: [numId] }),
-      });
+      const res = await queryCards([numId]);
       const data = await res.json();
       const apiCard = data.cards?.[String(numId)];
       if (apiCard) {
@@ -546,11 +547,7 @@ export async function fetchCardInfoByPasswords(
 
   if (uncachedPws.length > 0) {
     try {
-      const res = await fetchApi(API_QUERY_PATH, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: uncachedPws.map(Number), id_type: 'password' }),
-      });
+      const res = await queryCards(uncachedPws.map(Number), 'password');
       const data = await res.json();
       const cards = data.cards || {};
       for (const [pw, apiCard] of Object.entries(cards) as [string, any][]) {
@@ -594,11 +591,7 @@ export async function fetchCardInfoByPasswords(
     let apiByCid: Record<string, any> = {};
     if (cids.length > 0) {
       try {
-        const res = await fetchApi(API_QUERY_PATH, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids: cids }),
-        });
+        const res = await queryCards(cids);
         const data = await res.json();
         apiByCid = data.cards || {};
       } catch {
@@ -697,11 +690,7 @@ export async function fetchCardInfoByCids(
 
   const toPersist: PersistedCardRecord[] = [];
   try {
-    const res = await fetchApi(API_QUERY_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: missingCids }),
-    });
+    const res = await queryCards(missingCids);
     if (res.ok) {
       const data = await res.json();
       const cards = data.cards || {};
