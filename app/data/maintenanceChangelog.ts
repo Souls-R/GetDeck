@@ -14,6 +14,17 @@ export interface MaintenanceEntry {
 
 export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
     {
+        id: '2026-12-24',
+        date: '2026.12.24',
+        items: [
+            {
+                zh: '优化了 YDK 导入的兼容性',
+                ja: 'YDKインポートの互換性を改善',
+                en: 'Improved YDK import compatibility',
+            },
+        ],
+    },
+    {
         id: '2026-12-10',
         date: '2026.12.10',
         items: [
