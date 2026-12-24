@@ -18,7 +18,14 @@ import type { ChangelogUpdateEntry } from './ui/Changelog';
 import Header from './ui/Header';
 import UploadArea from './ui/UploadArea';
 import { useTranslation } from '@/app/i18n';
-import { evaluateDeckDiagnostics, DeckRiskItem } from '../utils/deckDiagnostics';
+import {
+    evaluateDeckDiagnostics,
+    DeckRiskItem,
+    MDM_YDK_SWAP_PASSWORDS,
+    hasMdmSwapCandidatePassword,
+    reconcileMdmYdkPasswords,
+    rewriteMdmSwappedYdkText,
+} from '../utils/deckDiagnostics';
 
 import WelcomeModal from './ui/WelcomeModal';
 import {
@@ -533,7 +540,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     }, [isLoadingSample, resetHoverLockState, resetState, clearInitError, setOriginalImage, continueWithUploadedImage, t]);
 
     // 处理 YDK 导入
-    const handleYdkImport = useCallback(async (ydkText: string) => {
+    const handleYdkImport = useCallback(async (ydkText: string, fileName?: string) => {
         resetHoverLockState();
         resetState();
         setIsSampleSession(false);
@@ -546,15 +553,25 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         setProcessingStage('identifying');
 
         try {
-            const { main, extra } = parseYdk(ydkText);
-            const allPasswords = [...main, ...extra];
-            if (allPasswords.length === 0) {
+            const { main: rawMain, extra } = parseYdk(ydkText);
+            if (rawMain.length === 0 && extra.length === 0) {
                 setProcessingStage('idle');
                 return;
             }
 
+            const passwordsToFetch = hasMdmSwapCandidatePassword(rawMain)
+                ? [...rawMain, ...extra, ...MDM_YDK_SWAP_PASSWORDS]
+                : [...rawMain, ...extra];
+
             // Batch fetch by passwords
-            const resultMap = await fetchCardInfoByPasswords(allPasswords, locale);
+            const resultMap = await fetchCardInfoByPasswords(passwordsToFetch, locale);
+
+            const { main, swapped: mdmSwapped } = reconcileMdmYdkPasswords(rawMain, resultMap, {
+                rawYdkText: ydkText,
+                fileName,
+            });
+            const allPasswords = [...main, ...extra];
+            const historyYdkText = mdmSwapped ? rewriteMdmSwappedYdkText(ydkText) : ydkText;
 
             // Also load card_data.json map to get proper zh names
             const cardDataMap = await loadCardDataMap();
@@ -608,7 +625,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
 
             // 保存历史记录
             if (cards.length > 0) {
-                saveYdkHistory(ydkText, cards)
+                saveYdkHistory(historyYdkText, cards)
                     .then((history) => {
                         setCurrentHistoryId(history.id);
                         setHistoryCount((prev) => Math.min(MAX_HISTORY_ITEMS, prev + 1));
@@ -778,7 +795,12 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             e.preventDefault();
             setIsDragOver(false);
             const file = e.dataTransfer?.files[0];
-            if (file && file.type.startsWith('image/')) {
+            if (!file) return;
+            if (file.name.toLowerCase().endsWith('.ydk')) {
+                void file.text().then((text) => handleYdkImport(text, file.name));
+                return;
+            }
+            if (file.type.startsWith('image/')) {
                 handleFile(file);
             }
         };
@@ -792,7 +814,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             window.removeEventListener('dragleave', handleDragLeave);
             window.removeEventListener('drop', handleDrop);
         };
-    }, [handleFile]);
+    }, [handleFile, handleYdkImport]);
 
     const handleCardSelect = useCallback(async (index: number, _fromList?: boolean) => {
         clearHoverReturnTimer();

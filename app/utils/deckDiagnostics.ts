@@ -1105,3 +1105,154 @@ export function evaluateDeckDiagnostics(
         extraCount,
     };
 }
+
+// Master Duel Meta / TCG-camp vs YGOPro / Baige-camp password divergence caused by DUAD-JP first-print errata:
+//   - YGOPro / MyCard / MDPro3 / EdoPro / GetDeck: 74733322 = 神艺学都 (CID 21465, Field), 48739627 = 无垢预幻视 (CID 21466, Normal)
+//   - Master Duel Meta / YGOPRODeck / Yugipedia:   48739627 = 神艺学都 (CID 21465, Field), 74733322 = 无垢预幻视 (CID 21466, Normal)
+export const MDM_YDK_PASSWORD_SWAP: Readonly<Record<string, string>> = {
+    '48739627': '74733322',
+    '74733322': '48739627',
+};
+
+export const MDM_YDK_SWAP_PASSWORDS: readonly string[] = Object.keys(MDM_YDK_PASSWORD_SWAP);
+
+export function hasMdmSwapCandidatePassword(passwords: readonly string[]): boolean {
+    return passwords.some((pw) => Object.prototype.hasOwnProperty.call(MDM_YDK_PASSWORD_SWAP, pw));
+}
+
+export function rewriteMdmSwappedYdkText(rawYdkText: string): string {
+    const lines = rawYdkText.split(/(\r?\n)/);
+    let section: 'main' | 'extra' | 'side' | null = null;
+    return lines
+        .map((token) => {
+            if (token === '\n' || token === '\r\n') return token;
+            const trimmed = token.trim();
+            if (trimmed === '#main') {
+                section = 'main';
+                return token;
+            }
+            if (trimmed === '#extra') {
+                section = 'extra';
+                return token;
+            }
+            if (trimmed === '!side') {
+                section = 'side';
+                return token;
+            }
+            if (section === 'main' && /^\d+$/.test(trimmed)) {
+                const norm = String(Number(trimmed));
+                const mapped = MDM_YDK_PASSWORD_SWAP[norm];
+                if (mapped) return token.replace(trimmed, mapped);
+            }
+            return token;
+        })
+        .join('');
+}
+
+export function reconcileMdmYdkPasswords(
+    main: readonly string[],
+    cardInfoByPassword: ReadonlyMap<string, { cardInfo: CardInfo }>,
+    options?: { rawYdkText?: string; fileName?: string }
+): { main: string[]; swapped: boolean } {
+    if (!hasMdmSwapCandidatePassword(main)) {
+        return { main: [...main], swapped: false };
+    }
+
+    const rawText = options?.rawYdkText ?? '';
+    const createdByMatch = rawText.match(/^[ \t]*#created[ \t]+by\b([^\r\n]*)$/im);
+    const hasCreatedByLine = Boolean(createdByMatch);
+    const creator = createdByMatch ? createdByMatch[1].trim() : '';
+
+    const isExplicitCampBHeader =
+        creator.length > 0 && /master\s*duel\s*meta|\bmdm\b|ygoprodeck/i.test(creator);
+    const isExplicitCampAHeader = hasCreatedByLine && creator.length > 0 && !isExplicitCampBHeader;
+
+    // Never alter YDKs explicitly tagged by YGOPro ("..."), MDPro3, GetDeck, EDOPro, YGOMobile, etc.
+    if (isExplicitCampAHeader) {
+        return { main: [...main], swapped: false };
+    }
+
+    // Master Duel Meta's "Share... -> as YDK File" always downloads "ydk-decklist.ydk" with "#created by \n"
+    const isMdmEmptyCreatorHeader = hasCreatedByLine && creator === '';
+    const isMdmFileName = Boolean(
+        options?.fileName && /^ydk-decklist(?:[\s_()0-9-]+)?\.ydk$/i.test(options.fileName.trim())
+    );
+
+    const keysA: MdSortTuple[] = [];
+    const keysB: MdSortTuple[] = [];
+    const fixedKeys: MdSortTuple[] = [];
+
+    for (const pw of main) {
+        const swappedPw = MDM_YDK_PASSWORD_SWAP[pw] ?? pw;
+        const infoA = cardInfoByPassword.get(pw)?.cardInfo;
+        const infoB = cardInfoByPassword.get(swappedPw)?.cardInfo;
+        const keyA = getMdSortKey(infoA, 'main');
+        const keyB = getMdSortKey(infoB, 'main');
+        if (keyA && keyB) {
+            keysA.push(keyA);
+            keysB.push(keyB);
+            if (swappedPw === pw) {
+                fixedKeys.push(keyA);
+            }
+        }
+    }
+
+    const n = keysB.length;
+    const lndsA = computeUnweightedLndsLength(keysA);
+    const lndsB = computeUnweightedLndsLength(keysB);
+
+    let ascMonsterSteps = 0;
+    let descMonsterSteps = 0;
+    let ascFixedSteps = 0;
+    let descFixedSteps = 0;
+    let prevMonster: MdSortTuple | null = null;
+    let prevFixed: MdSortTuple | null = null;
+
+    for (const k of fixedKeys) {
+        if (prevFixed) {
+            const cmp = compareMdSortTuple(prevFixed, k);
+            if (cmp < 0) ascFixedSteps++;
+            else if (cmp > 0) descFixedSteps++;
+        }
+        prevFixed = k;
+
+        if (k[0] === 1) {
+            if (prevMonster) {
+                const mCmp = compareMdSortTuple(prevMonster, k);
+                if (mCmp < 0) ascMonsterSteps++;
+                else if (mCmp > 0) descMonsterSteps++;
+            }
+            prevMonster = k;
+        }
+    }
+
+    const hasMdAscendingDirection =
+        (ascMonsterSteps >= 1 && descMonsterSteps === 0) ||
+        (ascMonsterSteps >= 2 && ascMonsterSteps >= descMonsterSteps * 3) ||
+        (ascMonsterSteps === 0 &&
+            descMonsterSteps === 0 &&
+            ascFixedSteps >= 2 &&
+            descFixedSteps === 0);
+
+    const isMdAscendingOrder =
+        n >= 12 &&
+        n / main.length >= 0.85 &&
+        lndsB / n >= 0.92 &&
+        hasMdAscendingDirection &&
+        lndsB >= lndsA;
+
+    const shouldSwap =
+        isExplicitCampBHeader ||
+        (isMdmFileName && isMdmEmptyCreatorHeader && lndsB >= lndsA) ||
+        ((isMdmFileName || isMdmEmptyCreatorHeader) && isMdAscendingOrder) ||
+        (!hasCreatedByLine && isMdAscendingOrder && lndsB > lndsA);
+
+    if (!shouldSwap) {
+        return { main: [...main], swapped: false };
+    }
+
+    return {
+        main: main.map((pw) => MDM_YDK_PASSWORD_SWAP[pw] ?? pw),
+        swapped: true,
+    };
+}

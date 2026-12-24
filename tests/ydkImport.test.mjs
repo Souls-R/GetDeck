@@ -1143,3 +1143,150 @@ test('evaluateDeckDiagnostics marks ONLY single-section over_three_copies (inclu
         assert.ok(!r.blocking, `risk ${r.category} must remain non-blocking`);
     }
 });
+
+test('reconcileMdmYdkPasswords auto-corrects Master Duel Meta YDK exports while leaving YGOPro/MDPro3/GetDeck YDKs untouched', async () => {
+    const mdRegJson = await readFile(new URL('../public/md_regulation.json', import.meta.url), 'utf8');
+    const mdRegDataUrl = `data:text/javascript;base64,${Buffer.from(`export default ${mdRegJson};`).toString('base64')}`;
+    const cardNameSrc = (await readFile(new URL('../app/i18n/cardName.ts', import.meta.url), 'utf8'))
+        .replace("'../utils/cardApi'", `'${cardApiDataUrl}'`);
+    const cardNameJs = ts.transpileModule(cardNameSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const cardNameDataUrl = `data:text/javascript;base64,${Buffer.from(cardNameJs).toString('base64')}`;
+
+    const diagSrc = (await readFile(new URL('../app/utils/deckDiagnostics.ts', import.meta.url), 'utf8'))
+        .replace("'../../public/md_regulation.json'", `'${mdRegDataUrl}'`)
+        .replace("'../i18n/cardName'", `'${cardNameDataUrl}'`);
+    const diagJs = ts.transpileModule(diagSrc, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const {
+        reconcileMdmYdkPasswords,
+        rewriteMdmSwappedYdkText,
+    } = await import(`data:text/javascript;base64,${Buffer.from(diagJs).toString('base64')}`);
+
+    const mkMonster = (password, level) => ({
+        cardInfo: {
+            password: Number(password),
+            card_type: 'Monster',
+            monster_type_line: 'Spellcaster / Effect',
+            level,
+            name: { zh: password },
+            text: {},
+        },
+    });
+    const mkSpell = (password, property) => ({
+        cardInfo: {
+            password: Number(password),
+            card_type: 'Spell',
+            property,
+            name: { zh: password },
+            text: {},
+        },
+    });
+    const mkTrap = (password, property) => ({
+        cardInfo: {
+            password: Number(password),
+            card_type: 'Trap',
+            property,
+            name: { zh: password },
+            text: {},
+        },
+    });
+
+    // Camp A database truth: 74733322 = 神艺学都 (Field), 48739627 = 无垢预幻视 (Normal)
+    const infoByPw = new Map([
+        ['94145021', mkMonster('94145021', 1)],
+        ['23434538', mkMonster('23434538', 2)],
+        ['14558127', mkMonster('14558127', 3)],
+        ['97556336', mkMonster('97556336', 4)],
+        ['34541940', mkMonster('34541940', 7)],
+        ['17473466', mkMonster('17473466', 12)],
+        ['74011784', mkSpell('74011784', 'Normal')],
+        ['25311006', mkSpell('25311006', 'Normal')],
+        ['25661743', mkSpell('25661743', 'Normal')],
+        ['51669847', mkSpell('51669847', 'Field')],
+        ['74733322', mkSpell('74733322', 'Field')],   // 神艺学都
+        ['48739627', mkSpell('48739627', 'Normal')],  // 无垢预幻视
+        ['1122030', mkSpell('1122030', 'Continuous')],
+        ['48130397', mkSpell('48130397', 'Quick-Play')],
+        ['23599634', mkTrap('23599634', 'Normal')],
+        ['44654994', mkTrap('44654994', 'Counter')],
+    ]);
+
+    // 1. Live MDM export playing BOTH Theorealize (74733322 in MDM) and Acropolis (48739627 in MDM)
+    const mdmDualMain = [
+        '94145021', '23434538', '14558127', '14558127', '97556336', '97556336', '34541940', '17473466',
+        '74011784', '25311006',
+        '74733322', // MDM Theorealize sitting inside Normal Spells!
+        '25661743', '25661743',
+        '51669847',
+        '48739627', // MDM Acropolis sitting after Field Spell 51669847!
+        '1122030', '48130397', '23599634', '44654994',
+    ];
+    const mdmDualRaw = `#created by \n#main\n${mdmDualMain.join('\n')}\n#extra\n27519978\n!side\n\n`;
+
+    const dualRes = reconcileMdmYdkPasswords(mdmDualMain, infoByPw, { rawYdkText: mdmDualRaw });
+    assert.equal(dualRes.swapped, true, 'must detect MDM clipboard paste with empty "#created by "');
+    assert.equal(dualRes.main[10], '48739627', 'Normal Spell slot must become 48739627 (无垢预幻视)');
+    assert.equal(dualRes.main[14], '74733322', 'Field Spell slot must become 74733322 (神艺学都)');
+
+    const rewrittenText = rewriteMdmSwappedYdkText(mdmDualRaw);
+    assert.ok(rewrittenText.includes('\n25311006\n48739627\n25661743\n'));
+    assert.ok(rewrittenText.includes('\n51669847\n74733322\n1122030\n'));
+
+    // 2. Stripped-header MDM paste (#main only) still reconciles when sort inversion proves Camp B swap
+    const strippedRaw = `#main\n${mdmDualMain.join('\n')}\n#extra\n`;
+    const strippedRes = reconcileMdmYdkPasswords(mdmDualMain, infoByPw, { rawYdkText: strippedRaw });
+    assert.equal(strippedRes.swapped, true, 'must reconcile header-less MDM paste via strict MD sort improvement');
+    assert.equal(strippedRes.main[10], '48739627');
+    assert.equal(strippedRes.main[14], '74733322');
+
+    // 3. Pure Artmage MDM export where Acropolis (48739627 in MDM) is the ONLY Field Spell (no sort inversion)
+    const mdmPureMain = mdmDualMain
+        .filter((pw) => pw !== '74733322' && pw !== '51669847');
+    const mdmPureRaw = `#created by \n#main\n${mdmPureMain.join('\n')}\n#extra\n!side\n\n`;
+    const purePasteRes = reconcileMdmYdkPasswords(mdmPureMain, infoByPw, { rawYdkText: mdmPureRaw });
+    assert.equal(purePasteRes.swapped, true, 'must reconcile pure Artmage MDM paste via "#created by " + MD order');
+    assert.ok(purePasteRes.main.includes('74733322') && !purePasteRes.main.includes('48739627'));
+
+    const pureFileRes = reconcileMdmYdkPasswords(mdmPureMain, infoByPw, {
+        rawYdkText: `#main\n${mdmPureMain.join('\n')}\n`,
+        fileName: 'ydk-decklist (1).ydk',
+    });
+    assert.equal(pureFileRes.swapped, true, 'must reconcile pure Artmage MDM file via ydk-decklist filename');
+
+    // 4. Camp A exports (GetDeck, MDPro3, YGOPro "...", and YGOPro descending-level lists) must NEVER be swapped
+    const campAGetDeckRaw = `#created by GetDeck\n#main\n${mdmPureMain.join('\n')}\n#extra\n!side\n`;
+    assert.equal(
+        reconcileMdmYdkPasswords(mdmPureMain, infoByPw, { rawYdkText: campAGetDeckRaw }).swapped,
+        false,
+        'GetDeck-exported YDK must never be swapped'
+    );
+
+    const campAMdPro3Raw = `#created by MDPro3\n#main\n${mdmPureMain.join('\n')}\n`;
+    assert.equal(
+        reconcileMdmYdkPasswords(mdmPureMain, infoByPw, { rawYdkText: campAMdPro3Raw }).swapped,
+        false,
+        'MDPro3-exported YDK must never be swapped'
+    );
+
+    const campAYgoProRaw = `#created by ...\n#main\n${mdmPureMain.join('\n')}\n`;
+    assert.equal(
+        reconcileMdmYdkPasswords(mdmPureMain, infoByPw, { rawYdkText: campAYgoProRaw }).swapped,
+        false,
+        'YGOPro "#created by ..." YDK must never be swapped'
+    );
+
+    const ygoProDescMain = [
+        '17473466', '34541940', '97556336', '97556336', '14558127', '14558127', '23434538', '94145021',
+        '74011784', '25311006', '48739627', '25661743', '48130397', '1122030', '74733322', '23599634',
+    ];
+    assert.equal(
+        reconcileMdmYdkPasswords(ygoProDescMain, infoByPw, {
+            rawYdkText: `#main\n${ygoProDescMain.join('\n')}\n`,
+        }).swapped,
+        false,
+        'Descending-level YGOPro deck without header must never be swapped'
+    );
+});

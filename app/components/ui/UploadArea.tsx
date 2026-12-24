@@ -22,7 +22,7 @@ interface UploadAreaProps {
     isInitializing: boolean;
     modelDownloadProgress: number | null;
     onFileSelect: (file: File) => void;
-    onYdkImport?: (ydkText: string) => void;
+    onYdkImport?: (ydkText: string, fileName?: string) => void;
     onHistoryClick?: () => void;
     onQuickStart?: () => void;
     onPreloadCropper?: () => void;
@@ -86,13 +86,13 @@ export default function UploadArea({
             const lower = file.name.toLowerCase();
             if (lower.endsWith('.ydk')) {
                 const text = await file.text();
-                onYdkImport(text);
+                onYdkImport(text, file.name);
                 return;
             }
             if (!file.type.startsWith('image/') && file.size > 0 && file.size < 256 * 1024) {
                 const text = await file.text();
                 if (text.includes('#main') || text.includes('#extra')) {
-                    onYdkImport(text);
+                    onYdkImport(text, file.name);
                     return;
                 }
             }
@@ -138,7 +138,7 @@ export default function UploadArea({
         if (!file) return;
         const text = await file.text();
         if ((text.includes('#main') || text.includes('#extra')) && onYdkImport) {
-            onYdkImport(text);
+            onYdkImport(text, file.name);
             setShowYdkModal(false);
             setYdkText('');
         } else {
