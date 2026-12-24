@@ -124,6 +124,7 @@ export default function YdkCanvas({
         return (
             <div
                 key={item.index}
+                data-ydk-card-index={item.index}
                 onMouseEnter={() => {
                     if (!isMobile) onCardHover?.(item.index);
                 }}

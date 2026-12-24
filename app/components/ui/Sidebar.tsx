@@ -52,6 +52,8 @@ interface SidebarProps {
     isCardPinned?: boolean;
     onTogglePin?: () => void;
     onPinCard?: () => void;
+    isFloatingPreviewMode?: boolean;
+    onSidebarMouseEnter?: () => void;
 }
 
 // 格式化卡片描述文字，在①②③等效果编号前添加换行
@@ -90,6 +92,8 @@ export default function Sidebar({
     isCardPinned = true,
     onTogglePin,
     onPinCard,
+    isFloatingPreviewMode = false,
+    onSidebarMouseEnter,
 }: SidebarProps) {
     const { t, locale } = useTranslation();
     const [isSourcePanelExpanded, setIsSourcePanelExpanded] = useState(false);
@@ -151,7 +155,10 @@ export default function Sidebar({
     const currentMatch = selectedCard?.matches?.[selectedCard.selectedMatchIndex];
 
     return (
-        <div className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden">
+        <div
+            onMouseEnter={onSidebarMouseEnter}
+            className="w-[340px] lg:w-[400px] h-full border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col shrink-0 overflow-hidden"
+        >
             {/* Search panel */}
             {searchMode && (
                 <CardSearchPanel
@@ -176,8 +183,8 @@ export default function Sidebar({
                 </div>
             )}
 
-            {/* 卡片详情（移除缩放弹跳动画，保证鼠标连续滑过切卡时画面稳定不晃眼） */}
-            {processingStage === 'done' && selectedCardIndex !== -1 && selectedCard && !searchMode && (
+            {/* 卡片详情（仅在传统侧栏详情模式下替换列表展示；就近悬浮模式下右侧始终常驻卡片列表） */}
+            {processingStage === 'done' && !isFloatingPreviewMode && selectedCardIndex !== -1 && selectedCard && !searchMode && (
                 <div className="flex flex-col h-full">
                     {/* 头部 */}
                     <div className="px-6 pt-4 pb-5 border-b border-[var(--card-border)] bg-gradient-card">
@@ -474,8 +481,8 @@ export default function Sidebar({
                 </div>
             )}
 
-            {/* 空状态 - 显示卡片列表 */}
-            {processingStage === 'done' && selectedCardIndex === -1 && !searchMode && (() => {
+            {/* 卡片列表（就近悬浮预览模式下始终常驻，不随悬浮切卡而闪烁消失） */}
+            {processingStage === 'done' && (isFloatingPreviewMode || selectedCardIndex === -1) && !searchMode && (() => {
                 type CardGroupItem = {
                     key: string;
                     name: string;
@@ -540,17 +547,29 @@ export default function Sidebar({
                                 targetIdx = idx;
                             }
                         }
+                        const isActiveInFloating =
+                            isFloatingPreviewMode &&
+                            selectedCardIndex !== -1 &&
+                            group.indices.includes(selectedCardIndex);
                         return (
                             <button
                                 key={`${sectionKey}-${group.key}`}
                                 type="button"
-                                onClick={() => onSelectCard(targetIdx)}
+                                onClick={() => {
+                                    if (isFloatingPreviewMode && isCardPinned && isActiveInFloating) {
+                                        onSelectCard(-1);
+                                    } else {
+                                        onSelectCard(targetIdx);
+                                    }
+                                }}
                                 className={`w-full px-2.5 py-1.5 rounded-lg border flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer group ${
-                                    groupSev === 'high'
-                                        ? 'border-red-500/35 bg-red-500/[0.06] hover:bg-red-500/[0.11]'
-                                        : groupSev === 'medium'
-                                          ? 'border-amber-500/35 bg-amber-500/[0.06] hover:bg-amber-500/[0.11]'
-                                          : 'border-transparent bg-[var(--background-secondary)]/65 hover:bg-[var(--background-secondary)] hover:border-[var(--card-border)]'
+                                    isActiveInFloating
+                                        ? 'border-[var(--primary)]/45 bg-[var(--primary)]/[0.09]'
+                                        : groupSev === 'high'
+                                          ? 'border-red-500/35 bg-red-500/[0.06] hover:bg-red-500/[0.11]'
+                                          : groupSev === 'medium'
+                                            ? 'border-amber-500/35 bg-amber-500/[0.06] hover:bg-amber-500/[0.11]'
+                                            : 'border-transparent bg-[var(--background-secondary)]/65 hover:bg-[var(--background-secondary)] hover:border-[var(--card-border)]'
                                 } ${group.isEdited ? 'border-l-2 !border-l-[var(--primary)]' : ''}`}
                             >
                                 <div className="w-6 h-[34px] rounded-[3px] overflow-hidden bg-[var(--background-tertiary)] shrink-0">
@@ -568,7 +587,13 @@ export default function Sidebar({
                                         />
                                     ) : null}
                                 </div>
-                                <span className="flex-1 min-w-0 text-sm text-[var(--foreground)] group-hover:text-[var(--primary)] truncate transition-colors">
+                                <span
+                                    className={`flex-1 min-w-0 text-sm truncate transition-colors ${
+                                        isActiveInFloating
+                                            ? 'text-[var(--primary)] font-medium'
+                                            : 'text-[var(--foreground)] group-hover:text-[var(--primary)]'
+                                    }`}
+                                >
                                     {group.name}
                                 </span>
                                 {groupSev && (

@@ -5,13 +5,14 @@ import dynamic from 'next/dynamic';
 import { useRecognition } from '../hooks/useRecognition';
 import { usePreventSwipeBack } from '../hooks/usePreventSwipeBack';
 import { globalCardInfoCache, fetchCardInfoBatch, fetchCardInfoByPasswords, isExtraDeck, normalizeYdkPassword, buildCardInfoFromYgocdb } from '../utils/cardApi';
-import { isAppleTouchDevice, safeGetStorage } from '../utils/browserSafe';
+import { isAppleTouchDevice, safeGetStorage, safeSetStorage } from '../utils/browserSafe';
 import { loadCardDataMap } from '../utils/cardDataLoader';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useMobile } from '../hooks/useMobile';
 import { extractArtworkDataUrlFromImage, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, MAX_HISTORY_ITEMS, DeckHistory } from '../utils/historyDb';
-import { fetchApi, DECK_CODE_API_PATH } from '../config';
+import { fetchApi, DECK_CODE_API_PATH, getCardImageUrl } from '../config';
+import { warmHoloCardImages } from './ui/HoloCard';
 import { RecognizedCard } from '../types';
 import type { SearchResult } from './ui/CardSearchPanel';
 import type { ChangelogUpdateEntry } from './ui/Changelog';
@@ -36,6 +37,7 @@ import {
 
 const CardCanvas = dynamic(() => import('./ui/CardCanvas'), { ssr: false });
 const Sidebar = dynamic(() => import('./ui/Sidebar'), { ssr: false });
+const CardFloatingPreview = dynamic(() => import('./ui/CardFloatingPreview'), { ssr: false });
 const FloatingToolbar = dynamic(() => import('./ui/FloatingToolbar'), { ssr: false });
 const MobileCardDrawer = dynamic(() => import('./ui/MobileCardDrawer'), { ssr: false });
 const HistoryDrawer = dynamic(() => import('./ui/HistoryDrawer'), { ssr: false });
@@ -152,11 +154,27 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [selectedCardArtwork, setSelectedCardArtwork] = useState<string | null>(null);
     const [uploadedImage, setUploadedImage] = useState<HTMLImageElement | null>(null);
     const [appleTouch, setAppleTouch] = useState(false);
+    const [isFloatingPreviewMode, setIsFloatingPreviewMode] = useState(true);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleSetFloatingPreviewMode = useCallback((enabled: boolean) => {
+        setIsFloatingPreviewMode(enabled);
+        safeSetStorage('getdeck-pc-preview-mode-v2', enabled ? 'floating' : 'sidebar');
+    }, []);
 
     useEffect(() => {
         setAppleTouch(isAppleTouchDevice());
-        const forceNotice = new URLSearchParams(window.location.search).get('notice') === '1';
+        const params = new URLSearchParams(window.location.search);
+        const forceNotice = params.get('notice') === '1';
+        const previewParam = params.get('preview');
+        if (previewParam === 'floating') {
+            setIsFloatingPreviewMode(true);
+        } else if (previewParam === 'sidebar') {
+            setIsFloatingPreviewMode(false);
+        } else {
+            const saved = safeGetStorage('getdeck-pc-preview-mode-v2');
+            setIsFloatingPreviewMode(saved !== 'sidebar');
+        }
         if (!safeGetStorage(WELCOME_STORAGE_KEY)) {
             setShowWelcome(true);
         }
@@ -228,8 +246,24 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             void import('./ui/MobileCardDrawer');
         } else {
             void import('./ui/Sidebar');
+            void import('./ui/CardFloatingPreview');
         }
     }, [uploadedImage, sourceType, isMobile]);
+
+    // PC 端后台空闲预热当前卡组所有唯一卡图，使侧栏模式与隐藏侧栏悬浮模式首次划过均 0ms 同步切图
+    useEffect(() => {
+        if (isMobile || processingStage !== 'done' || recognizedCards.length === 0) return;
+        const urls: string[] = [];
+        for (const card of recognizedCards) {
+            const topName = card.matches?.[card.selectedMatchIndex]?.name;
+            if (!topName) continue;
+            const info = globalCardInfoCache[topName];
+            if (info?.password && info.password > 0) {
+                urls.push(getCardImageUrl(info.password, locale));
+            }
+        }
+        return warmHoloCardImages(urls);
+    }, [isMobile, processingStage, recognizedCards, cardInfoVersion, locale]);
 
     // 识别数量较少时的提示 (仅移动端)
     useEffect(() => {
@@ -434,6 +468,16 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             scheduleHoverReturnToList,
         ]
     );
+
+    const handleSidebarMouseEnter = useCallback(() => {
+        if (!isFloatingPreviewMode || isCardPinnedRef.current) return;
+        clearHoverReturnTimer();
+        hoveredCanvasCardRef.current = -1;
+        setHoveredCanvasCardIndex(-1);
+        if (selectedCardIndexRef.current !== -1) {
+            setSelectedCardIndex(-1);
+        }
+    }, [isFloatingPreviewMode, clearHoverReturnTimer, setSelectedCardIndex]);
 
     const handlePinCurrentCard = useCallback(() => {
         clearHoverReturnTimer();
@@ -1578,6 +1622,33 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             {t('upload.sampleLoaded')}
                         </div>
                     )}
+                    {/* PC 预览模式极简切换器（与 /deck/ 视图分段胶囊同款凹槽灰底 + 白色凸起选中滑块） */}
+                    {!isMobile && processingStage === 'done' && recognizedCards.length > 0 && (
+                        <div className="absolute top-3 right-3 z-20 inline-flex items-center p-0.5 rounded-lg border border-(--card-border) bg-(--background-secondary)">
+                            <button
+                                type="button"
+                                onClick={() => handleSetFloatingPreviewMode(true)}
+                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                                    isFloatingPreviewMode
+                                        ? 'bg-(--card-bg) text-(--foreground) shadow-2xs'
+                                        : 'text-(--foreground-muted) hover:text-(--foreground)'
+                                }`}
+                            >
+                                {t('sidebar.floatingModeShort')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleSetFloatingPreviewMode(false)}
+                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                                    !isFloatingPreviewMode
+                                        ? 'bg-(--card-bg) text-(--foreground) shadow-2xs'
+                                        : 'text-(--foreground-muted) hover:text-(--foreground)'
+                                }`}
+                            >
+                                {t('sidebar.sidebarModeShort')}
+                            </button>
+                        </div>
+                    )}
                     {sourceType === 'ydk' ? (
                         <YdkCanvas
                             recognizedCards={recognizedCards}
@@ -1635,6 +1706,32 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                     />
                 )}
 
+                {/* 电脑端就近悬浮模式：固定在当前卡框右侧悬浮预览，右侧侧边栏保持常驻卡组列表 */}
+                {!isMobile && isFloatingPreviewMode && (originalImage || sourceType === 'ydk') && processingStage === 'done' && (
+                    <CardFloatingPreview
+                        sourceType={sourceType}
+                        originalImage={originalImage}
+                        canvasRef={canvasRef}
+                        containerRef={containerRef}
+                        recognizedCards={recognizedCardsWithInfo}
+                        selectedCardIndex={selectedCardIndex}
+                        selectedCardInfo={selectedCardInfo}
+                        isDetailLoading={isDetailLoading}
+                        selectedCardArtwork={selectedCardArtwork}
+                        forcePendulumMode={forcePendulumMode}
+                        isCardPinned={isCardPinned}
+                        diagnostics={deckDiagnostics}
+                        onPinCard={handlePinCurrentCard}
+                        onClose={() => handleCanvasCardClick(-1)}
+                        onToggleCardMode={toggleCardMode}
+                        onSelectAltMatch={handleAltMatchSelect}
+                        onMoveCardBox={handleMoveCardBox}
+                        onReplaceCard={handleReplaceCard}
+                        onDeleteCard={handleDeleteCard}
+                        onDuplicateCard={handleDuplicateCard}
+                    />
+                )}
+
                 {/* 电脑端侧边栏 */}
                 {!isMobile && (originalImage || sourceType === 'ydk') && (
                     <div className="animate-fade-in h-full relative z-10">
@@ -1667,6 +1764,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                             isCardPinned={isCardPinned}
                             onTogglePin={handleTogglePin}
                             onPinCard={handlePinCurrentCard}
+                            isFloatingPreviewMode={isFloatingPreviewMode}
+                            onSidebarMouseEnter={handleSidebarMouseEnter}
                         />
                     </div>
                 )}

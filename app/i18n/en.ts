@@ -103,6 +103,11 @@ const en: Translations = {
     editTip: 'Scroll to the bottom to add cards. Tap a card for details to replace or delete it.',
     pinnedStatus: 'Locked Click again to unlock',
     hoverPreviewStatus: 'Hover preview Click card to lock',
+    hideSidebarMode: 'Switch to adjacent floating preview (keep list open)',
+    showSidebarMode: 'Switch to in-sidebar detail preview',
+    floatingModeShort: 'Near',
+    sidebarModeShort: 'Side',
+    clickToLockHint: 'Click card box to lock, scroll text, or edit',
   },
   share: {
     title: 'Share Deck',

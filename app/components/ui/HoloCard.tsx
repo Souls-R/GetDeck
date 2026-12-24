@@ -11,6 +11,54 @@ interface HoloCardProps {
 export const HOLO_SQUIRCLE_PATH = "M 0.5 0 L 0.965 0 L 0.97632 0.00007 L 0.98096 0.00027 L 0.98446 0.00060 L 0.98732 0.00107 L 0.98975 0.00168 L 0.99183 0.00243 L 0.99363 0.00333 L 0.99517 0.00439 L 0.99648 0.00563 L 0.99757 0.00707 L 0.99845 0.00874 L 0.99913 0.01072 L 0.99962 0.01313 L 0.99990 0.01633 L 1.00000 0.02414 L 1 0.9758620689655172 L 0.99990 0.98367 L 0.99962 0.98687 L 0.99913 0.98928 L 0.99845 0.99126 L 0.99757 0.99293 L 0.99648 0.99437 L 0.99517 0.99561 L 0.99363 0.99667 L 0.99183 0.99757 L 0.98975 0.99832 L 0.98732 0.99893 L 0.98446 0.99940 L 0.98096 0.99973 L 0.97632 0.99993 L 0.96500 1.00000 L 0.035 1 L 0.02368 0.99993 L 0.01904 0.99973 L 0.01554 0.99940 L 0.01268 0.99893 L 0.01025 0.99832 L 0.00817 0.99757 L 0.00637 0.99667 L 0.00483 0.99561 L 0.00352 0.99437 L 0.00243 0.99293 L 0.00155 0.99126 L 0.00087 0.98928 L 0.00038 0.98687 L 0.00010 0.98367 L 0.00000 0.97586 L 0 0.024137931034482762 L 0.00010 0.01633 L 0.00038 0.01313 L 0.00087 0.01072 L 0.00155 0.00874 L 0.00243 0.00707 L 0.00352 0.00563 L 0.00483 0.00439 L 0.00637 0.00333 L 0.00817 0.00243 L 0.01025 0.00168 L 0.01268 0.00107 L 0.01554 0.00060 L 0.01904 0.00027 L 0.02368 0.00007 L 0.03500 0.00000 Z";
 const SQUIRCLE_PATH = HOLO_SQUIRCLE_PATH;
 
+// Exact normalized G3 continuous-curvature corner kernel extracted from HOLO_SQUIRCLE_PATH
+const SQUIRCLE_CORNER_U = [
+    1.0, 0.67657, 0.544, 0.444, 0.36229, 0.29286, 0.23343, 0.182,
+    0.138, 0.10057, 0.06943, 0.04429, 0.02486, 0.01086, 0.00286, 0.0,
+];
+const SQUIRCLE_CORNER_V = [
+    0.0, 0.00286, 0.01086, 0.02486, 0.04429, 0.06943, 0.10057, 0.138,
+    0.182, 0.23343, 0.29286, 0.36229, 0.444, 0.544, 0.67657, 1.0,
+];
+
+/**
+ * Generates an isotropic pixel-space G3 continuous squircle SVG path for arbitrary (width, height) containers
+ * (prevents non-square aspect ratios from stretching objectBoundingBox corners into ovals).
+ */
+export function buildPixelSquirclePath(
+    width: number,
+    height: number,
+    cornerExtent = 14.5,
+    inset = 0
+): string {
+    const x0 = inset;
+    const y0 = inset;
+    const x1 = Math.max(x0 + 2, width - inset);
+    const y1 = Math.max(y0 + 2, height - inset);
+    const L = Math.min(cornerExtent, (x1 - x0) / 2, (y1 - y0) / 2);
+    const f = (n: number) => n.toFixed(2);
+
+    const pts: string[] = [`M ${f((x0 + x1) / 2)} ${f(y0)}`];
+    // Top-right corner: (x1 - u*L, y0 + v*L)
+    for (let i = 0; i < 16; i++) {
+        pts.push(`L ${f(x1 - SQUIRCLE_CORNER_U[i] * L)} ${f(y0 + SQUIRCLE_CORNER_V[i] * L)}`);
+    }
+    // Bottom-right corner: (x1 - v*L, y1 - u*L)
+    for (let i = 0; i < 16; i++) {
+        pts.push(`L ${f(x1 - SQUIRCLE_CORNER_V[i] * L)} ${f(y1 - SQUIRCLE_CORNER_U[i] * L)}`);
+    }
+    // Bottom-left corner: (x0 + u*L, y1 - v*L)
+    for (let i = 0; i < 16; i++) {
+        pts.push(`L ${f(x0 + SQUIRCLE_CORNER_U[i] * L)} ${f(y1 - SQUIRCLE_CORNER_V[i] * L)}`);
+    }
+    // Top-left corner: (x0 + v*L, y0 + u*L)
+    for (let i = 0; i < 16; i++) {
+        pts.push(`L ${f(x0 + SQUIRCLE_CORNER_V[i] * L)} ${f(y0 + SQUIRCLE_CORNER_U[i] * L)}`);
+    }
+    pts.push('Z');
+    return pts.join(' ');
+}
+
 // 会话级已解码卡图缓存：二次悬浮切回同一张卡时 0ms 同步直出，彻底消除骨架闪烁与半透明黑边过渡
 const decodedCardUrlCache = new Map<string, string>();
 const MAX_DECODED_CACHE = 400;

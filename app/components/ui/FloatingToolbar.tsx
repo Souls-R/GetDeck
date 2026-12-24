@@ -30,7 +30,7 @@ export default function FloatingToolbar({
     showCardListButton = false,
     cardCount = 0,
     disabled = false,
-    hideCropButton = false
+    hideCropButton = false,
 }: FloatingToolbarProps) {
     const { t } = useTranslation();
     const [showAboutTip, setShowAboutTip] = useState(false);
@@ -160,8 +160,8 @@ export default function FloatingToolbar({
                     </>
                 )}
 
-                {/* Card List Button - 移动端和PC端都显示 */}
-                {(showCardListButton || cardCount > 0) && (
+                {/* Card List Button - 仅在需要唤起抽屉列表时显示（避免 PC 端右侧已有列表时重复出现数字角标） */}
+                {showCardListButton && (
                     <>
                         <div className="w-px h-6 bg-[var(--card-border)]" />
                         <button

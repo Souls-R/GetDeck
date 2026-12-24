@@ -103,6 +103,11 @@ const ja: Translations = {
     editTip: 'デッキの一番下までスクロールしてカードを追加。カードをタップして詳細から置換・削除できます。',
     pinnedStatus: '固定中 再クリックで解除',
     hoverPreviewStatus: 'ホバー表示 クリックで固定',
+    hideSidebarMode: '近接フローティングプレビューに切替（右リスト常時表示）',
+    showSidebarMode: 'サイドバー内詳細プレビューに切替',
+    floatingModeShort: '近接',
+    sidebarModeShort: '右欄',
+    clickToLockHint: 'カード枠をクリックして固定すると編集・スクロール可能',
   },
   share: {
     title: 'デッキを共有',

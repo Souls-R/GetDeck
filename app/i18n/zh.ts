@@ -101,6 +101,11 @@ const zh = {
     editTip: '下滑到卡组底端可添加卡片，点击某张卡片查看详情后可替换或删除',
     pinnedStatus: '已锁定 再次点击解锁',
     hoverPreviewStatus: '悬浮预览 点击卡片锁定',
+    hideSidebarMode: '切换为就近悬浮预览（右侧常驻列表）',
+    showSidebarMode: '切换为侧栏内详情预览',
+    floatingModeShort: '就近',
+    sidebarModeShort: '侧栏',
+    clickToLockHint: '点击卡框锁定后可滚动效果、微调或替换',
   },
   share: {
     title: '分享卡组',
