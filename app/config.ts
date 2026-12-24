@@ -70,6 +70,7 @@ function isHealthyApiResponse(resp: Response): boolean {
 function isRaceSafeProbeRequest(normalizedPath: string, init?: RequestInit): boolean {
   const method = (init?.method || 'GET').toUpperCase();
   if (normalizedPath === '/stats' && method === 'GET') return true;
+  if (normalizedPath === '/discover' && method === 'GET') return true;
   if (normalizedPath.startsWith('/cards/query') && (method === 'GET' || method === 'POST')) return true;
   return false;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { fetchApi, getDeckDetailApiPath } from '../config';
+import { apiUrl, fetchApi, getDeckDetailApiPath } from '../config';
 import type { Locale } from '../i18n';
 import type { CardInfo } from '../types';
 import { safeGetStorage } from './browserSafe';
@@ -114,15 +114,37 @@ export function getCachedDiscoverPayload(): DiscoverPayload | null {
     return cachedDiscoverPayload;
 }
 
+async function fetchDiscoverRemoteOrStatic(): Promise<DiscoverPayload> {
+    try {
+        const res = await fetchApi('/discover');
+        if (res.ok) {
+            const json = (await res.json()) as DiscoverPayload;
+            if (json?.mdm?.decks?.length) return json;
+        }
+    } catch {
+        // Fall through to direct primary API or static snapshot
+    }
+
+    try {
+        const directRes = await fetch(`${apiUrl}/discover`);
+        if (directRes.ok) {
+            const json = (await directRes.json()) as DiscoverPayload;
+            if (json?.mdm?.decks?.length) return json;
+        }
+    } catch {
+        // Fall through to bundled static snapshot
+    }
+
+    const fallbackRes = await fetch('/discover_data.json');
+    if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
+    return fallbackRes.json() as Promise<DiscoverPayload>;
+}
+
 export function loadDiscoverPayload(): Promise<DiscoverPayload> {
     if (cachedDiscoverPayload) return Promise.resolve(cachedDiscoverPayload);
     if (inflightDiscoverPromise) return inflightDiscoverPromise;
 
-    inflightDiscoverPromise = fetch('/discover_data.json')
-        .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.json() as Promise<DiscoverPayload>;
-        })
+    inflightDiscoverPromise = fetchDiscoverRemoteOrStatic()
         .then((json) => {
             cachedDiscoverPayload = json;
             return json;
