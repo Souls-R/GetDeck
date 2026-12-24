@@ -26,13 +26,11 @@ export default function MaintenanceTimeline({ mode = 'compact' }: MaintenanceTim
                         </time>
                         <ul className="flex-1 space-y-1.5 text-sm text-(--foreground-muted) leading-relaxed">
                             {entry.items.map((item, idx) => (
-                                <li key={idx} className="flex items-start gap-2">
+                                <li key={idx} className="flex items-start gap-2.5">
                                     <span
-                                        className="text-(--foreground-subtle) select-none"
+                                        className="w-1 h-1 rounded-full bg-(--foreground-subtle) mt-2 shrink-0 select-none"
                                         aria-hidden="true"
-                                    >
-                                        ·
-                                    </span>
+                                    />
                                     <span>{pickLocalized(item, locale)}</span>
                                 </li>
                             ))}
@@ -45,9 +43,12 @@ export default function MaintenanceTimeline({ mode = 'compact' }: MaintenanceTim
                 <div className="mt-4 flex justify-end">
                     <Link
                         href="/changelog"
-                        className="text-xs text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                        className="inline-flex items-center gap-1 text-xs text-(--foreground-muted) hover:text-(--foreground) transition-colors"
                     >
-                        {t('changelog.viewAll')}
+                        <span>{t('changelog.viewAll')}</span>
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5l7 7-7 7" />
+                        </svg>
                     </Link>
                 </div>
             )}

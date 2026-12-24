@@ -14,6 +14,22 @@ export interface MaintenanceEntry {
 
 export const MAINTENANCE_ENTRIES: MaintenanceEntry[] = [
     {
+        id: '2026-12-25',
+        date: '2026.12.25',
+        items: [
+            {
+                zh: '上线了发现页面',
+                ja: '発見ページを公開',
+                en: 'Launched the Discover page',
+            },
+            {
+                zh: '优化了网站使用体验',
+                ja: 'サイト全体の利用体験を改善',
+                en: 'Improved overall site user experience',
+            },
+        ],
+    },
+    {
         id: '2026-12-24',
         date: '2026.12.24',
         items: [

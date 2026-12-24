@@ -106,27 +106,37 @@ body[data-pending-upload]::after {
 }
 
 html {
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
   /* 禁用触摸缩放 */
   touch-action: pan-x pan-y;
 }
 
+/* 文档流页面保留稳定滚动槽位，切换长/短筛选列表或页面时顶栏与居中内容不产生横向抖动 */
+html:not([data-canvas-lock="1"]):not([data-fullscreen-pane="1"]) {
+  scrollbar-gutter: stable;
+}
+
 body {
+  min-height: 100%;
   background: var(--background);
   color: var(--foreground);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  /* 禁用移动端弹性滚动 */
+  /* 禁用触摸缩放 */
+  touch-action: pan-x pan-y;
+}
+
+/* 仅在首页交互识别画布激活时锁定视口，防止移动端拖拽卡框触发页面橡皮筋滚动，同时不影响全站长页面的原生滚动与前进/后退位置恢复 */
+html[data-canvas-lock="1"] {
+  height: 100%;
+  overflow: hidden;
+}
+
+html[data-canvas-lock="1"] body {
   overscroll-behavior: none;
   overflow: hidden;
   position: fixed;
   width: 100%;
   height: 100%;
-  /* 禁用触摸缩放 */
-  touch-action: pan-x pan-y;
-  /* overflow: auto;
-  overscroll-behavior: none;
-  -webkit-overflow-scrolling: touch; */
 }
 
 /* 自定义滚动条 */

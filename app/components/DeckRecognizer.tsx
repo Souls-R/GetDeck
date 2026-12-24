@@ -95,7 +95,6 @@ interface DeckRecognizerProps {
 export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecognizerProps = {}) {
     const { t, locale } = useTranslation();
     const isMobile = useMobile();
-    usePreventSwipeBack();
     const recognition = useRecognition();
     const {
         isInitializing,
@@ -123,6 +122,27 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         clearInitError,
         cardInfoVersion
     } = recognition;
+
+    const hasActiveCanvas = Boolean(originalImage || recognizedCards.length > 0);
+    usePreventSwipeBack(isMobile && hasActiveCanvas);
+
+    useEffect(() => {
+        document.documentElement.dataset.fullscreenPane = '1';
+        return () => {
+            delete document.documentElement.dataset.fullscreenPane;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!hasActiveCanvas) {
+            delete document.documentElement.dataset.canvasLock;
+            return;
+        }
+        document.documentElement.dataset.canvasLock = '1';
+        return () => {
+            delete document.documentElement.dataset.canvasLock;
+        };
+    }, [hasActiveCanvas]);
 
     // New reference when cardInfoVersion bumps, so Sidebar/MobileCardDrawer re-render with localized names
     const recognizedCardsWithInfo = useMemo(() => [...recognizedCards], [recognizedCards, cardInfoVersion]);
@@ -543,6 +563,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const handleYdkImport = useCallback(async (ydkText: string, fileName?: string) => {
         resetHoverLockState();
         resetState();
+        setShowWelcome(false);
+        setShowUpdateNotice(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
         setSourceType('ydk');
@@ -739,6 +761,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const handleLoadHistory = useCallback((image: HTMLImageElement | null, history: DeckHistory) => {
         resetHoverLockState();
         resetState();
+        setShowWelcome(false);
+        setShowUpdateNotice(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
         setForcePendulumMode(false);

@@ -3,24 +3,32 @@
 import { useEffect } from 'react';
 
 /**
- * Prevents mobile swipe-back from leaving the SPA when there's no prior history.
- * Pushes a guard state entry; on popstate, re-pushes to trap the user in-app.
+ * Prevents accidental mobile swipe-back from discarding active canvas work when there is no prior in-app history.
+ * Only active when `enabled` is true, and preserves Next.js internal history.state fields.
  */
-export function usePreventSwipeBack() {
+export function usePreventSwipeBack(enabled: boolean = true) {
     useEffect(() => {
-        const guard = { __guard: true };
+        if (!enabled) return;
 
-        if (!history.state?.__guard) {
-            history.pushState(guard, '');
-        }
+        const pushGuard = () => {
+            const current =
+                history.state && typeof history.state === 'object' ? history.state : {};
+            if (!current.__guard) {
+                history.pushState({ ...current, __guard: true }, '');
+            }
+        };
+
+        pushGuard();
 
         const onPop = () => {
-            if (!history.state?.__guard) {
-                history.pushState(guard, '');
+            const current =
+                history.state && typeof history.state === 'object' ? history.state : {};
+            if (!current.__guard) {
+                history.pushState({ ...current, __guard: true }, '');
             }
         };
 
         window.addEventListener('popstate', onPop);
         return () => window.removeEventListener('popstate', onPop);
-    }, []);
+    }, [enabled]);
 }

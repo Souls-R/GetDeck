@@ -273,7 +273,7 @@ export default function DeckLookupModal({
                             disabled={!parsedCode}
                             className="flex-1 py-2.5 px-4 rounded-xl bg-(--primary) hover:bg-(--primary-hover) disabled:opacity-45 disabled:pointer-events-none text-white text-sm font-semibold transition-all cursor-pointer shadow-sm"
                         >
-                            {t('upload.viewDeckCode')} →
+                            {t('upload.viewDeckCode')}
                         </button>
                     </div>
                 </form>

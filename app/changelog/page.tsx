@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
 import LanguageSwitcher from '@/app/components/ui/LanguageSwitcher';
@@ -10,43 +10,11 @@ import SiteFooter from '@/app/components/ui/SiteFooter';
 export default function ChangelogPage() {
     const { t } = useTranslation();
 
-    // 解除全局画布页面的固定滚动限制（与 /about 页一致）
-    useEffect(() => {
-        const html = document.documentElement;
-        const body = document.body;
-
-        const originalHtmlOverflow = html.style.overflow;
-        const originalBodyOverflow = body.style.overflow;
-        const originalBodyPosition = body.style.position;
-        const originalBodyHeight = body.style.height;
-        const originalBodyWidth = body.style.width;
-        const originalHtmlOverscrollBehavior = html.style.overscrollBehavior;
-        const originalBodyOverscrollBehavior = body.style.overscrollBehavior;
-
-        html.style.overflow = 'auto';
-        html.style.overscrollBehavior = 'auto';
-        body.style.overflow = 'auto';
-        body.style.overscrollBehavior = 'auto';
-        body.style.position = 'static';
-        body.style.height = 'auto';
-        body.style.width = 'auto';
-
-        return () => {
-            html.style.overflow = originalHtmlOverflow;
-            html.style.overscrollBehavior = originalHtmlOverscrollBehavior;
-            body.style.overflow = originalBodyOverflow;
-            body.style.overscrollBehavior = originalBodyOverscrollBehavior;
-            body.style.position = originalBodyPosition;
-            body.style.height = originalBodyHeight;
-            body.style.width = originalBodyWidth;
-        };
-    }, []);
-
     return (
         <div className="min-h-screen bg-(--background) flex flex-col">
             {/* 顶部导航 */}
             <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
-                <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+                <div className="px-4 sm:px-6 h-14 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -59,9 +27,12 @@ export default function ChangelogPage() {
                         <LanguageSwitcher />
                         <Link
                             href="/"
-                            className="text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                            className="inline-flex items-center gap-1 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
                         >
-                            {t('about.backHome')}
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                            </svg>
+                            <span>{t('about.backHome')}</span>
                         </Link>
                     </div>
                 </div>
@@ -83,9 +54,12 @@ export default function ChangelogPage() {
                 <div className="mt-8">
                     <Link
                         href="/#changelog-cards"
-                        className="text-xs text-(--foreground-subtle) hover:text-(--foreground-muted) transition-colors"
+                        className="inline-flex items-center gap-1 text-xs text-(--foreground-subtle) hover:text-(--foreground-muted) transition-colors"
                     >
-                        {t('changelog.cardSyncLink')}
+                        <span>{t('changelog.cardSyncLink')}</span>
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5l7 7-7 7" />
+                        </svg>
                     </Link>
                 </div>
             </main>

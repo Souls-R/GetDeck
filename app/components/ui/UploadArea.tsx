@@ -5,6 +5,9 @@ import Changelog, { ChangelogUpdateEntry } from './Changelog';
 import { fetchApi } from '@/app/config';
 import { useTranslation } from '@/app/i18n';
 import { isAppleTouchDevice } from '@/app/utils/browserSafe';
+import { preloadDiscoverPayload } from '@/app/utils/discoverStore';
+
+let cachedHeroDeckCount: number | null = null;
 import LanguageSwitcher from './LanguageSwitcher';
 import SiteFooter from './SiteFooter';
 import DeckLookupModal, { extractDeckCodeFromInput } from './DeckLookupModal';
@@ -50,7 +53,7 @@ export default function UploadArea({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const ydkFileInputRef = useRef<HTMLInputElement>(null);
     const [isDragOver, setIsDragOver] = useState(false);
-    const [deckCount, setDeckCount] = useState<number | null>(null);
+    const [deckCount, setDeckCount] = useState<number | null>(() => cachedHeroDeckCount);
     const [showYdkModal, setShowYdkModal] = useState(false);
     const [ydkText, setYdkText] = useState('');
     const [showLookupModal, setShowLookupModal] = useState(false);
@@ -61,10 +64,12 @@ export default function UploadArea({
     }, []);
 
     useEffect(() => {
+        if (cachedHeroDeckCount !== null) return;
         fetchApi('/stats')
             .then(res => res.json())
             .then(data => {
                 if (typeof data.deckCount === 'number') {
+                    cachedHeroDeckCount = data.deckCount;
                     setDeckCount(data.deckCount);
                 }
             })
@@ -159,7 +164,7 @@ export default function UploadArea({
         <div className="absolute inset-0 z-20 overflow-auto bg-(--background)">
             {/* 顶部导航 */}
             <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+                <div className="px-4 sm:px-6 h-14 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,6 +174,18 @@ export default function UploadArea({
                         <span className="font-semibold text-(--foreground)">GetDeck</span>
                     </div>
                     <div className="flex items-center gap-3 sm:gap-4">
+                        <Link
+                            href="/discover"
+                            onMouseEnter={preloadDiscoverPayload}
+                            onFocus={preloadDiscoverPayload}
+                            className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9" strokeWidth={1.85} />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1z" />
+                            </svg>
+                            <span>{t('header.discover')}</span>
+                        </Link>
                         <button
                             onClick={onQuickStart}
                             className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors cursor-pointer"
@@ -354,6 +371,20 @@ export default function UploadArea({
                             </svg>
                             <span>{t('upload.deckCodeLookup')}</span>
                         </button>
+
+                        <Link
+                            href="/discover"
+                            onMouseEnter={preloadDiscoverPayload}
+                            onFocus={preloadDiscoverPayload}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex h-[38px] items-center gap-2 px-4 rounded-lg bg-(--background-secondary) border border-(--card-border) text-sm text-(--foreground-muted) hover:text-(--foreground) hover:border-(--foreground-muted) transition-all"
+                        >
+                            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="9" strokeWidth={1.6} />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1z" />
+                            </svg>
+                            <span>{t('upload.discoverDecks')}</span>
+                        </Link>
                     </div>
                 </div>
             </section>

@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
 import LanguageSwitcher from './LanguageSwitcher';
+import { preloadDiscoverPayload } from '@/app/utils/discoverStore';
 
 interface HeaderProps {
     show?: boolean;
@@ -45,6 +46,18 @@ export default function Header({
                 <span className="font-semibold text-(--foreground)">GetDeck</span>
             </Link>
             <div className="flex items-center gap-3 sm:gap-4">
+                <Link
+                    href="/discover"
+                    onMouseEnter={preloadDiscoverPayload}
+                    onFocus={preloadDiscoverPayload}
+                    className="flex items-center gap-1.5 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" strokeWidth={1.85} />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1z" />
+                    </svg>
+                    <span className="hidden sm:inline">{t('header.discover')}</span>
+                </Link>
                 {onQuickStart && (
                     <button
                         type="button"

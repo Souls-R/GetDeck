@@ -3,9 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
+import { preloadDiscoverPayload } from '@/app/utils/discoverStore';
 
 interface SiteFooterProps {
-    currentPage?: 'home' | 'about' | 'changelog';
+    currentPage?: 'home' | 'about' | 'changelog' | 'discover';
     maxWidth?: 'max-w-5xl' | 'max-w-4xl' | 'max-w-3xl';
 }
 
@@ -23,6 +24,16 @@ export default function SiteFooter({
                     {currentPage !== 'home' && (
                         <Link href="/" className="hover:text-(--foreground) transition-colors">
                             {t('common.home')}
+                        </Link>
+                    )}
+                    {currentPage !== 'discover' && (
+                        <Link
+                            href="/discover"
+                            onMouseEnter={preloadDiscoverPayload}
+                            onFocus={preloadDiscoverPayload}
+                            className="hover:text-(--foreground) transition-colors"
+                        >
+                            {t('header.discover')}
                         </Link>
                     )}
                     {currentPage !== 'about' && (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/app/i18n';
 import LanguageSwitcher from '@/app/components/ui/LanguageSwitcher';
@@ -8,46 +8,12 @@ import SiteFooter from '@/app/components/ui/SiteFooter';
 
 export default function AboutPage() {
     const { t } = useTranslation();
-    // 解除全局滚动限制
-    useEffect(() => {
-        const html = document.documentElement;
-        const body = document.body;
-
-        // 保存原始样式
-        const originalHtmlOverflow = html.style.overflow;
-        const originalBodyOverflow = body.style.overflow;
-        const originalBodyPosition = body.style.position;
-        const originalBodyHeight = body.style.height;
-        const originalBodyWidth = body.style.width;
-        const originalHtmlOverscrollBehavior = html.style.overscrollBehavior;
-        const originalBodyOverscrollBehavior = body.style.overscrollBehavior;
-
-        // 解除 html 和 body 的限制，确保鼠标滚轮可以滚动
-        html.style.overflow = 'auto';
-        html.style.overscrollBehavior = 'auto';
-        body.style.overflow = 'auto';
-        body.style.overscrollBehavior = 'auto';
-        body.style.position = 'static';
-        body.style.height = 'auto';
-        body.style.width = 'auto';
-
-        // 清理函数：恢复原始样式
-        return () => {
-            html.style.overflow = originalHtmlOverflow;
-            html.style.overscrollBehavior = originalHtmlOverscrollBehavior;
-            body.style.overflow = originalBodyOverflow;
-            body.style.overscrollBehavior = originalBodyOverscrollBehavior;
-            body.style.position = originalBodyPosition;
-            body.style.height = originalBodyHeight;
-            body.style.width = originalBodyWidth;
-        };
-    }, []);
 
     return (
         <div className="min-h-screen bg-(--background) flex flex-col">
             {/* 顶部导航 */}
             <nav className="sticky top-0 z-50 bg-(--background)/80 backdrop-blur-md border-b border-(--card-border)">
-                <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+                <div className="px-4 sm:px-6 h-14 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                         <div className="w-8 h-8 rounded-lg bg-(--primary) flex items-center justify-center">
                             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -60,9 +26,12 @@ export default function AboutPage() {
                         <LanguageSwitcher />
                         <Link
                             href="/"
-                            className="text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
+                            className="inline-flex items-center gap-1 text-sm text-(--foreground-muted) hover:text-(--foreground) transition-colors"
                         >
-                            {t('about.backHome')}
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                            </svg>
+                            <span>{t('about.backHome')}</span>
                         </Link>
                     </div>
                 </div>
