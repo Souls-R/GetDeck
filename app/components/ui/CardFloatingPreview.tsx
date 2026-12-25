@@ -53,8 +53,8 @@ interface MotionCurvePreset {
 
 /**
  * High-frequency HUD popover motion presets:
- * - `snappy` (Default): Expo-Out entrance + critically-damped fast magnetic glide (71% travel in ~33ms, 0 overshoot).
- * - `expo`: Pure aggressive exponential ease-out (`cubic-bezier(0.19, 1, 0.22, 1)`).
+ * - `expo` (Default): Pure aggressive exponential ease-out (`cubic-bezier(0.19, 1, 0.22, 1)`).
+ * - `snappy`: Expo-Out entrance + critically-damped fast magnetic glide (71% travel in ~33ms, 0 overshoot).
  * - `quint`: Classic quintic ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`), slightly softer settle.
  * - `spring`: Micro-overshoot spring (`cubic-bezier(0.28, 1.16, 0.38, 1)`).
  */
@@ -155,7 +155,7 @@ export default function CardFloatingPreview({
     const [pos, setPos] = useState<ComputedPosition | null>(null);
     const [phase, setPhase] = useState<MotionPhase>('hidden');
     const [shouldGlide, setShouldGlide] = useState(false);
-    const [curveKey, setCurveKey] = useState<MotionCurveKey>('snappy');
+    const [curveKey, setCurveKey] = useState<MotionCurveKey>('expo');
     const [reducedMotion, setReducedMotion] = useState(false);
     const [surfaceSize, setSurfaceSize] = useState<{ w: number; h: number }>({
         w: DEFAULT_POPOVER_WIDTH,
