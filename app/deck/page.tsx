@@ -683,6 +683,7 @@ function DeckContent() {
                         traps: deckData.deck.traps,
                         extra: deckData.deck.extra,
                     },
+                    entry: 'discover_mdm',
                 }),
             });
             const json = await res.json();

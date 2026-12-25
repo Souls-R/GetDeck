@@ -22,6 +22,10 @@ export interface RecognizedCard {
   hashStandard: string;
   hashPendulum: string;
   isEdited?: boolean;
+  /** Original top-1 Konami CID from local pHash recognition (used only to detect manual misrecognition fixes). */
+  initialCid?: number;
+  /** How the user manually corrected a misrecognized slot before exporting. */
+  correctionVia?: 'alt' | 'replace';
 }
 
 export interface CardHashEntry {

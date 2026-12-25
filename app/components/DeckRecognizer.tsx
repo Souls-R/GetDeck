@@ -12,6 +12,11 @@ import { useMobile } from '../hooks/useMobile';
 import { extractArtworkDataUrlFromImage, STANDARD_CARD, PENDULUM_CARD } from '../utils/recognition';
 import { saveHistory, saveYdkHistory, updateHistory, getHistoryCount, MAX_HISTORY_ITEMS, DeckHistory } from '../utils/historyDb';
 import { fetchApi, DECK_CODE_API_PATH, getCardImageUrl } from '../config';
+import {
+    extractHumanCorrections,
+    trackTelemetryEvent,
+    type TelemetryLocale,
+} from '../utils/telemetry';
 import { warmHoloCardImages } from './ui/HoloCard';
 import { RecognizedCard } from '../types';
 import type { SearchResult } from './ui/CardSearchPanel';
@@ -110,6 +115,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         originalImage,
         modelDownloadProgress,
         autoCropPercent,
+        lastRecognitionStats,
         processImage,
         selectCard,
         reprocessCard,
@@ -232,6 +238,10 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     const [isSampleSession, setIsSampleSession] = useState(false);
     const [isLoadingSample, setIsLoadingSample] = useState(false);
     const [sampleToastState, setSampleToastState] = useState<'hidden' | 'visible' | 'fading'>('hidden');
+    const reportedRecognitionTokenRef = useRef<number>(0);
+    const reportedCorrectionsRef = useRef<Set<string>>(new Set());
+    const isRestoredHistoryRef = useRef(false);
+    const telemetryLocale: TelemetryLocale = locale === 'ja' ? 'ja' : locale === 'en' ? 'en' : 'zh';
 
     // 用户进入裁剪或 YDK 模式后，在后台静默预加载识别结果页 UI 分包
     useEffect(() => {
@@ -541,6 +551,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         setShowCropper(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
+        isRestoredHistoryRef.current = false;
+        reportedCorrectionsRef.current.clear();
         setSourceType('image');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -611,6 +623,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         setShowUpdateNotice(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
+        isRestoredHistoryRef.current = false;
+        reportedCorrectionsRef.current.clear();
         setSourceType('ydk');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
@@ -689,6 +703,15 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             recognition.setRecognizedCards(cards);
             setProcessingStage('done');
 
+            if (cards.length > 0) {
+                trackTelemetryEvent({
+                    type: 'ydk_import',
+                    device: isMobile ? 'mobile' : 'desktop',
+                    previewMode: isFloatingPreviewMode ? 'floating' : 'sidebar',
+                    locale: telemetryLocale,
+                });
+            }
+
             // 保存历史记录
             if (cards.length > 0) {
                 saveYdkHistory(historyYdkText, cards)
@@ -709,7 +732,16 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             console.error('YDK 导入失败:', error);
             setProcessingStage('idle');
         }
-    }, [resetHoverLockState, resetState, setProcessingStage, recognition, isMobile, locale]);
+    }, [
+        resetHoverLockState,
+        resetState,
+        setProcessingStage,
+        recognition,
+        isMobile,
+        isFloatingPreviewMode,
+        telemetryLocale,
+        locale,
+    ]);
 
     useEffect(() => {
         const handlePaste = (e: ClipboardEvent) => {
@@ -809,6 +841,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         setShowUpdateNotice(false);
         setIsSampleSession(false);
         setSampleToastState('hidden');
+        isRestoredHistoryRef.current = true;
+        reportedCorrectionsRef.current.clear();
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);
         setShowMobileDrawer(false);
@@ -913,6 +947,42 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             locale,
         });
     }, [processingStage, recognizedCards, cardInfoVersion, sourceType, locale]);
+
+    // 异步上报匿名本地识别统计（仅真实用户新上传截图触发一次，示例与历史恢复不触发）
+    useEffect(() => {
+        if (
+            isSampleSession ||
+            isRestoredHistoryRef.current ||
+            sourceType !== 'image' ||
+            processingStage !== 'done' ||
+            !lastRecognitionStats ||
+            !deckDiagnostics
+        ) {
+            return;
+        }
+        if (reportedRecognitionTokenRef.current === lastRecognitionStats.token) {
+            return;
+        }
+        reportedRecognitionTokenRef.current = lastRecognitionStats.token;
+        trackTelemetryEvent({
+            type: 'recognize_done',
+            durationMs: lastRecognitionStats.durationMs,
+            isNonMd: deckDiagnostics.risks.some((r) => r.category === 'non_md_screenshot'),
+            isManualCrop: lastRecognitionStats.isManualCrop,
+            device: isMobile ? 'mobile' : 'desktop',
+            previewMode: isFloatingPreviewMode ? 'floating' : 'sidebar',
+            locale: telemetryLocale,
+        });
+    }, [
+        isSampleSession,
+        sourceType,
+        processingStage,
+        lastRecognitionStats,
+        deckDiagnostics,
+        isMobile,
+        isFloatingPreviewMode,
+        telemetryLocale,
+    ]);
 
     const hasManualEdits = useMemo(
         () => recognizedCards.some((c) => c.isEdited),
@@ -1180,9 +1250,11 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             idx === cardIndex
                 ? {
                       ...c,
+                      initialCid: c.initialCid ?? c.matches[c.selectedMatchIndex]?.id,
                       matches: [{ id: konamiId, name, distance: 0, cardType: 'standard' as const, dbHash: '' }],
                       selectedMatchIndex: 0,
                       isEdited: true,
+                      correctionVia: 'replace' as const,
                   }
                 : c
         );
@@ -1207,6 +1279,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             box: { x1: 0, y1: 0, x2: 0, y2: 0, conf: 0 },
             index: 0,
             isEdited: true,
+            initialCid: undefined,
+            correctionVia: undefined,
         };
         const nextCards = [
             ...recognizedCards.slice(0, cardIndex + 1),
@@ -1279,12 +1353,15 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             const mainDeckCount = deck.monsters.length + deck.spells.length + deck.traps.length;
             const mainDeckWarning = mainDeckCount < 40;
 
+            const entry = isSampleSession ? 'other' : sourceType === 'ydk' ? 'ydk' : 'image';
+            const edited = !isSampleSession && hasManualEdits;
+
             const response = await fetchApi(DECK_CODE_API_PATH, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ deck })
+                body: JSON.stringify({ deck, entry, edited })
             });
             const data = await response.json();
 
@@ -1292,6 +1369,16 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                 setRiskModal(prev => ({ ...prev, open: false }));
                 setDeckCodeModal({ show: true, error: data.error });
             } else if (data.deck_code) {
+                if (!isSampleSession) {
+                    const corrections =
+                        sourceType === 'image' && !isRestoredHistoryRef.current
+                            ? extractHumanCorrections(recognizedCards, reportedCorrectionsRef.current)
+                            : [];
+                    trackTelemetryEvent({
+                        type: mode === 'share' ? 'export_share' : 'export_code',
+                        ...(corrections.length > 0 ? { corrections } : {}),
+                    });
+                }
                 setRiskModal(prev => ({ ...prev, open: false }));
                 if (mode === 'share') {
                     setDeckCodeModal({ show: false, code: data.deck_code, warning: mainDeckWarning ? t('deckCodeModal.mainDeckTooFew') : undefined });
@@ -1313,7 +1400,16 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         } finally {
             setIsGeneratingDeckCode(false);
         }
-    }, [recognizedCards, isGeneratingDeckCode, currentHistoryId, ensureAllCardInfoLoaded, t]);
+    }, [
+        recognizedCards,
+        isGeneratingDeckCode,
+        currentHistoryId,
+        ensureAllCardInfoLoaded,
+        t,
+        isSampleSession,
+        sourceType,
+        hasManualEdits,
+    ]);
 
     // 生成卡组码（若命中启发式风险则先弹分条风险提示，用户可继续生成或返回核对）
     const handleGenerateDeckCode = useCallback(async () => {
@@ -1333,6 +1429,16 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
     // 分享功能：如果已有卡组码直接分享，否则先检查风险再生成并分享
     const handleShare = useCallback(async () => {
         if (deckCodeModal.code) {
+            if (!isSampleSession) {
+                const corrections =
+                    sourceType === 'image' && !isRestoredHistoryRef.current
+                        ? extractHumanCorrections(recognizedCards, reportedCorrectionsRef.current)
+                        : [];
+                trackTelemetryEvent({
+                    type: 'export_share',
+                    ...(corrections.length > 0 ? { corrections } : {}),
+                });
+            }
             setShowShareModal(true);
             return;
         }
@@ -1347,7 +1453,7 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             return;
         }
         await executeDeckCodeRequest('share');
-    }, [deckCodeModal.code, isGeneratingDeckCode, ensureAllCardInfoLoaded, recognizedCards, sourceType, locale, executeDeckCodeRequest]);
+    }, [deckCodeModal.code, isSampleSession, isGeneratingDeckCode, ensureAllCardInfoLoaded, recognizedCards, sourceType, locale, executeDeckCodeRequest]);
 
     // 导出 YDK 文件
     const handleExportYdk = useCallback(async () => {
@@ -1396,12 +1502,23 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
             a.click();
             URL.revokeObjectURL(url);
 
+            if (!isSampleSession) {
+                const corrections =
+                    sourceType === 'image' && !isRestoredHistoryRef.current
+                        ? extractHumanCorrections(recognizedCards, reportedCorrectionsRef.current)
+                        : [];
+                trackTelemetryEvent({
+                    type: 'export_ydk',
+                    ...(corrections.length > 0 ? { corrections } : {}),
+                });
+            }
+
             setYdkExported(true);
             setTimeout(() => setYdkExported(false), 2000);
         } finally {
             setIsExportingYdk(false);
         }
-    }, [recognizedCards, isExportingYdk, locale]);
+    }, [recognizedCards, isExportingYdk, locale, isSampleSession, sourceType]);
 
     const getCroppedImg = (sourceImg: HTMLImageElement, pixelCrop: any): Promise<HTMLImageElement> => {
         return new Promise((resolve, reject) => {
@@ -1483,6 +1600,8 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
         artworkCacheRef.current.clear();
         setIsSampleSession(false);
         setSampleToastState('hidden');
+        isRestoredHistoryRef.current = false;
+        reportedCorrectionsRef.current.clear();
         setSourceType('image');
         setForcePendulumMode(false);
         setSelectedCardArtwork(null);

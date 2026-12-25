@@ -47,6 +47,12 @@ export interface ProcessImageOptions {
     isManualCrop?: boolean;
 }
 
+export interface RecognitionTimingStats {
+    token: number;
+    durationMs: number;
+    isManualCrop: boolean;
+}
+
 function canvasToImageAsync(canvas: HTMLCanvasElement): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
         canvas.toBlob(
@@ -81,6 +87,7 @@ export interface UseRecognitionReturn {
     originalImage: HTMLImageElement | null;
     modelDownloadProgress: number | null;
     autoCropPercent: AutoCropPercent | null;
+    lastRecognitionStats: RecognitionTimingStats | null;
 
     // WASM相关
     session: ort.InferenceSession | null;
@@ -170,6 +177,8 @@ export function useRecognition(): UseRecognitionReturn {
     const [isDetailLoading, setIsDetailLoading] = useState(false);
     const [cardInfoVersion, setCardInfoVersion] = useState(0);
     const [autoCropPercent, setAutoCropPercent] = useState<AutoCropPercent | null>(null);
+    const [lastRecognitionStats, setLastRecognitionStats] = useState<RecognitionTimingStats | null>(null);
+    const recognitionTokenRef = useRef(0);
 
     const latestRequestedNameRef = useRef<string | null>(null);
 
@@ -256,6 +265,7 @@ export function useRecognition(): UseRecognitionReturn {
         latestRequestedNameRef.current = null;
         setSelectedCardInfo(null);
         setAutoCropPercent(null);
+        setLastRecognitionStats(null);
         setProcessingStage('idle');
         setProgress(0);
         setProcessingVisual(null);
@@ -324,6 +334,7 @@ export function useRecognition(): UseRecognitionReturn {
         if (!runtime) return;
         const { session: currentSession, database: currentWasmDb, getPhashRaw, createFloat32Tensor } = runtime;
         const isManualCrop = options?.isManualCrop === true;
+        const recognitionStartedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
         const runYoloOnRegion = async (region: ImageRect) => {
             const prep = preprocessImageRegion(img, region);
@@ -525,14 +536,25 @@ export function useRecognition(): UseRecognitionReturn {
                     ...finalResults[i],
                     matches: bestMatchResult.matches,
                     hashStandard: bestMatchResult.hashStandard,
-                    hashPendulum: bestMatchResult.hashPendulum
+                    hashPendulum: bestMatchResult.hashPendulum,
+                    initialCid: bestMatchResult.matches[0]?.id,
                 };
             }
 
+            const recognitionElapsedMs = Math.max(
+                1,
+                Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - recognitionStartedAt)
+            );
             if (pendingFocusedImagePromise) {
                 const focusedImg = await pendingFocusedImagePromise;
                 setOriginalImage(focusedImg);
             }
+            recognitionTokenRef.current += 1;
+            setLastRecognitionStats({
+                token: recognitionTokenRef.current,
+                durationMs: recognitionElapsedMs,
+                isManualCrop,
+            });
             setRecognizedCards(finalResults);
             setProgress(100);
             setProcessingStage('done');
@@ -568,7 +590,16 @@ export function useRecognition(): UseRecognitionReturn {
                                 prev,
                                 globalCardInfoCache
                             );
-                            return refinedIndices.length > 0 ? refined : prev;
+                            if (refinedIndices.length === 0) return prev;
+                            const refinedSet = new Set(refinedIndices);
+                            return refined.map((card, idx) =>
+                                refinedSet.has(idx) && !card.isEdited
+                                    ? {
+                                          ...card,
+                                          initialCid: card.matches[card.selectedMatchIndex]?.id ?? card.initialCid,
+                                      }
+                                    : card
+                            );
                         });
                         setCardInfoVersion((v) => v + 1);
                     })
@@ -714,7 +745,13 @@ export function useRecognition(): UseRecognitionReturn {
         if (selectedCardIndex === -1 || !recognizedCards[selectedCardIndex]) return undefined;
         const nextCards = recognizedCards.map((c, idx) =>
             idx === selectedCardIndex
-                ? { ...c, selectedMatchIndex: matchIndex, isEdited: true }
+                ? {
+                      ...c,
+                      initialCid: c.initialCid ?? c.matches[c.selectedMatchIndex]?.id,
+                      selectedMatchIndex: matchIndex,
+                      isEdited: true,
+                      correctionVia: 'alt' as const,
+                  }
                 : c
         );
         setRecognizedCards(nextCards);
@@ -751,6 +788,7 @@ export function useRecognition(): UseRecognitionReturn {
         originalImage,
         modelDownloadProgress,
         autoCropPercent,
+        lastRecognitionStats,
         session,
         wasmDb,
         processImage,
