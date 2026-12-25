@@ -1290,3 +1290,96 @@ test('reconcileMdmYdkPasswords auto-corrects Master Duel Meta YDK exports while 
         'Descending-level YGOPro deck without header must never be swapped'
     );
 });
+
+test('fetchCardInfoBatch opens 90s circuit breaker on /cards/query 500, falls back once to ygocdb cards.zip, and never spams queries on hover', async () => {
+    const { deflateRawSync } = await import('node:zlib');
+
+    const sampleCardsJson = JSON.stringify({
+        '22499': {
+            cid: 22499,
+            id: 22623509,
+            cn_name: '恩底弥翁的侍女 薇儿',
+            md_name: '恩底弥翁的侍女 薇儿',
+            jp_name: 'エンディミオンの侍女ヴェール',
+            en_name: 'Verre, Maid of Endymion',
+            data: { type: 33, race: 2, attribute: 16, atk: 1000, def: 2800, level: 7 },
+            text: { desc: '侍女薇儿效果文本' },
+        },
+        '20512': {
+            cid: 20512,
+            id: 77889900,
+            cn_name: '同步结融体',
+            md_name: '同步结融体',
+            data: { type: 33, race: 2, attribute: 16, atk: 0, def: 0, level: 1 },
+            text: { desc: '同步结融体效果文本' },
+        },
+    });
+    const deflated = deflateRawSync(Buffer.from(sampleCardsJson, 'utf8'));
+    const fileNameBytes = Buffer.from('cards.json', 'utf8');
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0, 6);
+    localHeader.writeUInt16LE(8, 8); // method 8 = deflate-raw
+    localHeader.writeUInt32LE(deflated.length, 18);
+    localHeader.writeUInt32LE(Buffer.byteLength(sampleCardsJson), 22);
+    localHeader.writeUInt16LE(fileNameBytes.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    const zipBuffer = Buffer.concat([localHeader, fileNameBytes, deflated]);
+
+    const persisted = [];
+    setCardInfoPersistenceAdapterForTests({
+        async loadAll() { return []; },
+        async saveMany(_, records) { persisted.push(...records); },
+    });
+    resetCardInfoMemoryCacheForTests('test_500_circuit');
+
+    let primaryQueryCount = 0;
+    let zipDownloadCount = 0;
+    let searchFallbackCount = 0;
+
+    globalThis.fetch = async (url) => {
+        const u = String(url);
+        if (u.endsWith('/cards/query')) {
+            primaryQueryCount++;
+            return new Response(JSON.stringify({ error: 'D1 quota exceeded' }), {
+                status: 500,
+                headers: { 'content-type': 'application/json' },
+            });
+        }
+        if (u === 'https://ygocdb.com/api/v0/cards.zip') {
+            zipDownloadCount++;
+            return new Response(zipBuffer, { status: 200 });
+        }
+        if (u.startsWith('https://ygocdb.com/api/v0/?search=')) {
+            searchFallbackCount++;
+            return Response.json({ result: [] });
+        }
+        throw new Error('Unexpected URL: ' + u);
+    };
+
+    // Initial batch recognition prefetch hits 500 once -> opens circuit -> loads cards.zip once
+    await fetchCardInfoBatch([
+        { id: 22499, name: '恩底弥翁的侍女 薇儿' },
+        { id: 20512, name: '同步结融体' },
+        { id: 999999, name: '未收录测试衍生物' },
+    ]);
+
+    assert.equal(primaryQueryCount, 1, 'must try /cards/query once and trip circuit breaker on 500');
+    assert.equal(zipDownloadCount, 1, 'must fetch ygocdb cards.zip once');
+    assert.equal(globalCardInfoCache['恩底弥翁的侍女 薇儿']?.password, 22623509);
+    assert.equal(globalCardInfoCache['恩底弥翁的侍女 薇儿']?.text.zh, '侍女薇儿效果文本');
+    assert.equal(globalCardInfoCache['同步结融体']?.password, 77889900);
+    assert.equal(persisted.length, 2, 'resolved cards must persist to IndexedDB');
+
+    // Rapid mouse hover across both resolved cards, new cards in cards.zip, and even unknown cards: 0 /cards/query spam!
+    const beforeSearch = searchFallbackCount;
+    for (let i = 0; i < 6; i++) {
+        await fetchCardInfo('恩底弥翁的侍女 薇儿', 22499);
+        await fetchCardInfo('同步结融体', 20512);
+        await fetchCardInfo('未收录测试衍生物', 999999);
+    }
+    assert.equal(primaryQueryCount, 1, 'hovering must send 0 /cards/query requests while circuit is open');
+    assert.equal(zipDownloadCount, 1, 'hovering must reuse in-memory bulk index without re-downloading cards.zip');
+    assert.equal(searchFallbackCount, beforeSearch, 'negative-cached placeholder must prevent repeated search calls on hover');
+});

@@ -11,6 +11,16 @@ const passwordCardInfoCache = new Map<string, { name: string; konamiId: number; 
 const pendingCards = new Map<string, Promise<Record<string, any>>>();
 const extraPasswordsByCid = new Map<string, Set<string>>();
 
+const QUERY_CIRCUIT_COOLDOWN_MS = 90_000;
+let queryApiCircuitOpenUntil = 0;
+
+interface YgocdbBulkIndex {
+  byCid: Map<number, any>;
+  byPassword: Map<number, any>;
+}
+let ygocdbBulkCache: YgocdbBulkIndex | null = null;
+let ygocdbBulkInflight: Promise<YgocdbBulkIndex | null> | null = null;
+
 export function hasCardLocale(info: CardInfo | undefined, locale: Locale): boolean {
   return !!info && (!info.loadedLangs || info.loadedLangs.includes(locale));
 }
@@ -75,6 +85,9 @@ export async function ensureCardInfoCacheHydrated(versionHashOverride?: string):
 export function resetCardInfoMemoryCacheForTests(versionHash?: string): void {
   if (versionHash !== undefined) activeVersionHash = versionHash;
   hydrationPromise = null;
+  queryApiCircuitOpenUntil = 0;
+  ygocdbBulkCache = null;
+  ygocdbBulkInflight = null;
   for (const k of Object.keys(globalCardInfoCache)) delete globalCardInfoCache[k];
   for (const k of Object.keys(cidCardInfoCache)) delete cidCardInfoCache[k];
   passwordCardInfoCache.clear();
@@ -91,9 +104,15 @@ function persistRecordsInBackground(records: PersistedCardRecord[]): void {
 }
 
 const API_QUERY_PATH = '/cards/query';
+const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
+const YGOCDB_CARDS_ZIP_URL = 'https://ygocdb.com/api/v0/cards.zip';
 
 // Coalesce overlapping lookups per locale. A late response can only fill its own language.
+// Opens a 90s circuit breaker on 5xx / network failures so hover events never spam failing requests.
 async function queryCards(ids: number[], locale: Locale, idType: 'cid' | 'password' = 'cid') {
+  if (Date.now() < queryApiCircuitOpenUntil) {
+    throw new Error('Card query circuit open');
+  }
   const key = (id: number) => `${idType}:${locale}:${id}`;
   const missing = [...new Set(ids)].filter(id => !pendingCards.has(key(id)));
   for (let i = 0; i < missing.length; i += 200) {
@@ -106,8 +125,16 @@ async function queryCards(ids: number[], locale: Locale, idType: 'cid' | 'passwo
         id_type: idType === 'password' ? idType : undefined,
       }),
     }).then(async res => {
-      if (!res.ok) throw new Error(`Card query HTTP ${res.status}`);
+      if (!res.ok) {
+        if (res.status >= 500 || res.status === 429) {
+          queryApiCircuitOpenUntil = Date.now() + QUERY_CIRCUIT_COOLDOWN_MS;
+        }
+        throw new Error(`Card query HTTP ${res.status}`);
+      }
       return (await res.json()).cards ?? {};
+    }, err => {
+      queryApiCircuitOpenUntil = Date.now() + QUERY_CIRCUIT_COOLDOWN_MS;
+      throw err;
     }).finally(() => {
       for (const id of batch) if (pendingCards.get(key(id)) === request) pendingCards.delete(key(id));
     });
@@ -121,7 +148,86 @@ async function queryCards(ids: number[], locale: Locale, idType: 'cid' | 'passwo
   return cards;
 }
 
-const YGOCDB_SEARCH_BASE = 'https://ygocdb.com/api/v0/?search=';
+async function extractFirstZipJsonEntry(buffer: ArrayBuffer): Promise<string | null> {
+  if (buffer.byteLength < 30) return null;
+  const view = new DataView(buffer);
+  if (view.getUint32(0, true) !== 0x04034b50) return null;
+
+  const method = view.getUint16(8, true);
+  let compSize = view.getUint32(18, true);
+  const nameLen = view.getUint16(26, true);
+  const extraLen = view.getUint16(28, true);
+  const dataStart = 30 + nameLen + extraLen;
+
+  if (compSize === 0) {
+    const minEocd = Math.max(0, buffer.byteLength - 65558);
+    for (let pos = buffer.byteLength - 22; pos >= minEocd; pos--) {
+      if (view.getUint32(pos, true) === 0x06054b50) {
+        const cdOffset = view.getUint32(pos + 16, true);
+        if (cdOffset + 24 <= buffer.byteLength && view.getUint32(cdOffset, true) === 0x02014b50) {
+          compSize = view.getUint32(cdOffset + 20, true);
+        }
+        break;
+      }
+    }
+  }
+  if (compSize <= 0 || dataStart + compSize > buffer.byteLength) return null;
+
+  const slice = new Uint8Array(buffer, dataStart, compSize);
+  if (method === 0) {
+    return new TextDecoder().decode(slice);
+  }
+  if (method === 8 && typeof DecompressionStream !== 'undefined') {
+    const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).text();
+  }
+  return null;
+}
+
+async function loadYgocdbBulkIndex(): Promise<YgocdbBulkIndex | null> {
+  if (ygocdbBulkCache) return ygocdbBulkCache;
+  if (ygocdbBulkInflight) return ygocdbBulkInflight;
+
+  ygocdbBulkInflight = (async () => {
+    const { signal, cleanup } = createTimeoutSignal(12000);
+    try {
+      const res = await fetch(YGOCDB_CARDS_ZIP_URL, { signal });
+      if (!res.ok) return null;
+      const buf = await res.arrayBuffer();
+      const jsonText = await extractFirstZipJsonEntry(buf);
+      if (!jsonText) return null;
+      const rawObj = JSON.parse(jsonText) as Record<string, any>;
+      if (!rawObj || typeof rawObj !== 'object') return null;
+
+      const byCid = new Map<number, any>();
+      const byPassword = new Map<number, any>();
+      for (const [k, hit] of Object.entries(rawObj)) {
+        const cid = Number(hit?.cid || k);
+        if (Number.isInteger(cid) && cid > 0) {
+          byCid.set(cid, hit);
+        }
+        const pw = Number(hit?.id);
+        if (Number.isInteger(pw) && pw > 0) {
+          byPassword.set(pw, hit);
+        }
+        const artPw = Number(hit?.artid);
+        if (Number.isInteger(artPw) && artPw > 0 && !byPassword.has(artPw)) {
+          byPassword.set(artPw, hit);
+        }
+      }
+      if (byCid.size === 0) return null;
+      ygocdbBulkCache = { byCid, byPassword };
+      return ygocdbBulkCache;
+    } catch {
+      return null;
+    } finally {
+      cleanup();
+      ygocdbBulkInflight = null;
+    }
+  })();
+
+  return ygocdbBulkInflight;
+}
 
 export function normalizeYdkPassword(raw: string): string | null {
   const trimmed = raw.trim();
@@ -313,6 +419,7 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
 
   const ids = [...new Set(toFetch.map(e => e.id).filter(id => Number.isFinite(id) && id > 0))];
   const toPersist: PersistedCardRecord[] = [];
+  let apiFailed = false;
   try {
     const cards = await queryCards(ids, locale);
     for (const entry of toFetch) {
@@ -333,10 +440,51 @@ export async function fetchCardInfoBatch(entries: { id: number; name: string }[]
         } as CardInfo;
       }
     }
-    persistRecordsInBackground(toPersist);
   } catch (e) {
-    console.error('fetchCardInfoBatch failed:', e);
+    apiFailed = true;
+    console.warn('fetchCardInfoBatch primary API unavailable, falling back to ygocdb:', e);
   }
+
+  if (apiFailed) {
+    const unresolvedIds = [...new Set(
+      toFetch
+        .filter((e) => !hasCardLocale(globalCardInfoCache[e.name], locale))
+        .map((e) => e.id)
+        .filter((id) => Number.isFinite(id) && id > 0)
+    )];
+    const ygocdbHits = await resolveCidsViaYgocdbFallback(unresolvedIds, true);
+
+    for (const entry of toFetch) {
+      if (hasCardLocale(globalCardInfoCache[entry.name], locale)) continue;
+      const cidKey = String(entry.id);
+      const hit = ygocdbHits.get(entry.id);
+      if (hit) {
+        const built = buildCardInfoFromYgocdb(hit, Number(hit.id) || 0);
+        if (!built.cardInfo.name.zh) built.cardInfo.name.zh = entry.name;
+        cidCardInfoCache[cidKey] = built.cardInfo;
+        globalCardInfoCache[entry.name] = built.cardInfo;
+        if (built.name && !globalCardInfoCache[built.name]) {
+          globalCardInfoCache[built.name] = built.cardInfo;
+        }
+        if (built.cardInfo.password > 0) {
+          toPersist.push({
+            cid: cidKey,
+            name: entry.name,
+            password: built.cardInfo.password,
+            cardInfo: built.cardInfo,
+          });
+        }
+      } else if (!globalCardInfoCache[entry.name]) {
+        // Negative-cache placeholder in memory prevents repeated requests on mouse hover
+        globalCardInfoCache[entry.name] = {
+          password: 0, card_type: 'Monster',
+          name: { zh: entry.name }, text: {},
+        } as CardInfo;
+      }
+    }
+  }
+
+  persistRecordsInBackground(toPersist);
 }
 
 export async function fetchCardInfo(name: string, id: number, locale: Locale = 'zh'): Promise<CardInfo | null> {
@@ -502,6 +650,9 @@ function buildTypeLineFromYgoTypeAndRace(type: number, raceMask: number): string
 
 async function resolveMissingPasswordViaYgocdb(pw: string): Promise<any | null> {
   const numPw = Number(pw);
+  if (ygocdbBulkCache?.byPassword.has(numPw)) {
+    return ygocdbBulkCache.byPassword.get(numPw) ?? null;
+  }
   const { signal, cleanup } = createTimeoutSignal(6000);
   try {
     const res = await fetch(`${YGOCDB_SEARCH_BASE}${encodeURIComponent(pw)}`, { signal });
@@ -567,9 +718,12 @@ export async function fetchCardInfoByPasswords(
     }
   }
 
-  // Fallback for passcodes missing from api.get-deck.com (e.g., YGOPro/MDPro3 alt-art passcodes like 14558128)
+  // Fallback for passcodes missing from api.get-deck.com (e.g., YGOPro/MDPro3 alt-art passcodes or primary API outage)
   const missingPws = uniqueNormPws.filter(pw => !result.has(pw));
   if (missingPws.length > 0) {
+    if (missingPws.length >= 6 || Date.now() < queryApiCircuitOpenUntil) {
+      await loadYgocdbBulkIndex();
+    }
     const resolvedHits: { pw: string; hit: any }[] = [];
     const CONCURRENCY = 5;
     for (let i = 0; i < missingPws.length; i += CONCURRENCY) {
@@ -655,6 +809,9 @@ export async function fetchCardInfoByPasswords(
 }
 
 async function resolveMissingCidViaYgocdb(cid: number): Promise<any | null> {
+  if (ygocdbBulkCache?.byCid.has(cid)) {
+    return ygocdbBulkCache.byCid.get(cid) ?? null;
+  }
   const { signal, cleanup } = createTimeoutSignal(6000);
   try {
     const res = await fetch(`${YGOCDB_SEARCH_BASE}${encodeURIComponent(String(cid))}`, { signal });
@@ -667,6 +824,39 @@ async function resolveMissingCidViaYgocdb(cid: number): Promise<any | null> {
   } finally {
     cleanup();
   }
+}
+
+async function resolveCidsViaYgocdbFallback(
+  cids: number[],
+  preferBulkArchive = false
+): Promise<Map<number, any>> {
+  const hits = new Map<number, any>();
+  if (cids.length === 0) return hits;
+
+  if (preferBulkArchive || cids.length >= 4 || Date.now() < queryApiCircuitOpenUntil) {
+    const bulk = await loadYgocdbBulkIndex();
+    if (bulk) {
+      for (const cid of cids) {
+        const hit = bulk.byCid.get(cid);
+        if (hit) hits.set(cid, hit);
+      }
+    }
+  }
+
+  const remaining = cids.filter((cid) => !hits.has(cid));
+  if (remaining.length > 0) {
+    const CONCURRENCY = 6;
+    for (let i = 0; i < remaining.length; i += CONCURRENCY) {
+      const batch = remaining.slice(i, i + CONCURRENCY);
+      const batchResults = await Promise.all(
+        batch.map(async (cid) => ({ cid, hit: await resolveMissingCidViaYgocdb(cid) }))
+      );
+      for (const { cid, hit } of batchResults) {
+        if (hit) hits.set(cid, hit);
+      }
+    }
+  }
+  return hits;
 }
 
 export async function fetchCardInfoByCids(
@@ -683,6 +873,7 @@ export async function fetchCardInfoByCids(
   if (missingCids.length === 0) return cidCardInfoCache;
 
   const toPersist: PersistedCardRecord[] = [];
+  let apiFailed = false;
   try {
     const cards = await queryCards(missingCids, locale);
     for (const cid of missingCids) {
@@ -700,28 +891,24 @@ export async function fetchCardInfoByCids(
       }
     }
   } catch (e) {
-    console.error('fetchCardInfoByCids failed:', e);
+    apiFailed = true;
+    console.warn('fetchCardInfoByCids primary API unavailable, falling back to ygocdb:', e);
   }
 
   const stillMissing = missingCids.filter((cid) => !cidCardInfoCache[String(cid)]);
   if (stillMissing.length > 0) {
-    const CONCURRENCY = 5;
-    for (let i = 0; i < stillMissing.length; i += CONCURRENCY) {
-      const batch = stillMissing.slice(i, i + CONCURRENCY);
-      const batchResults = await Promise.all(
-        batch.map(async (cid) => ({ cid, hit: await resolveMissingCidViaYgocdb(cid) }))
-      );
-      for (const { cid, hit } of batchResults) {
-        const key = String(cid);
-        if (hit) {
-          const built = buildCardInfoFromYgocdb(hit, Number(hit.id) || 0);
-          cidCardInfoCache[key] = built.cardInfo;
-          if (built.name && !globalCardInfoCache[built.name]) {
-            globalCardInfoCache[built.name] = built.cardInfo;
-          }
-          if (built.cardInfo.password > 0) {
-            toPersist.push({ cid: key, name: built.name, password: built.cardInfo.password, cardInfo: built.cardInfo });
-          }
+    const ygocdbHits = await resolveCidsViaYgocdbFallback(stillMissing, apiFailed);
+    for (const cid of stillMissing) {
+      const key = String(cid);
+      const hit = ygocdbHits.get(cid);
+      if (hit) {
+        const built = buildCardInfoFromYgocdb(hit, Number(hit.id) || 0);
+        cidCardInfoCache[key] = built.cardInfo;
+        if (built.name && !globalCardInfoCache[built.name]) {
+          globalCardInfoCache[built.name] = built.cardInfo;
+        }
+        if (built.cardInfo.password > 0) {
+          toPersist.push({ cid: key, name: built.name, password: built.cardInfo.password, cardInfo: built.cardInfo });
         }
       }
     }
