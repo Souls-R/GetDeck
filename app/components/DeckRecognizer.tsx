@@ -427,10 +427,10 @@ export default function DeckRecognizer({ initialChangelogUpdates }: DeckRecogniz
                     activateCardDetail(index);
                 }
             } else if (!isCardPinnedRef.current && selectedCardIndexRef.current !== -1) {
-                scheduleHoverReturnToList(180);
+                scheduleHoverReturnToList(isFloatingPreviewMode ? 110 : 180);
             }
         },
-        [isMobile, processingStage, clearHoverReturnTimer, activateCardDetail, scheduleHoverReturnToList]
+        [isMobile, processingStage, isFloatingPreviewMode, clearHoverReturnTimer, activateCardDetail, scheduleHoverReturnToList]
     );
 
     const handleCanvasCardClick = useCallback(
