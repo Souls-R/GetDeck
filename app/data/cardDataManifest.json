@@ -1,11 +1,11 @@
 {
-  "targetHash": "6dcd88c2ce2d5c0c",
-  "targetSha256": "6dcd88c2ce2d5c0cca2e2b9dbee896f4efcd53b202ff099d922d23a2ec0bc16d",
+  "targetHash": "bb0c768e1e4bf99c",
+  "targetSha256": "bb0c768e1e4bf99c1c2f9262078e391b18fe22a68877ab7ffe4b8dbb6fab7710",
   "baseVersion": "2026.12.5",
   "baseUrl": "https://registry.npmmirror.com/getdeck-card-data/-/getdeck-card-data-2026.12.5.tgz",
   "baseSha256": "6dcd88c2ce2d5c0cca2e2b9dbee896f4efcd53b202ff099d922d23a2ec0bc16d",
-  "diffBytes": 261,
+  "diffBytes": 1640,
   "removedCount": 0,
-  "upsertCount": 0,
+  "upsertCount": 10,
   "useFull": false
 }

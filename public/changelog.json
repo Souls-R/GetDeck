@@ -1,6 +1,36 @@
 {
   "updates": [
     {
+      "version": "20270101",
+      "sync_date": "2026-12-31T17:07:03Z",
+      "added_cards": [
+        {
+          "id": 22708,
+          "name": "黄泉天轮"
+        },
+        {
+          "id": 22709,
+          "name": "奥利哈刚的魔封剑"
+        },
+        {
+          "id": 23497,
+          "name": "古之秘仪"
+        },
+        {
+          "id": 23498,
+          "name": "神圣心护罩－心灵之力－"
+        },
+        {
+          "id": 23499,
+          "name": "来自冥府的使者"
+        }
+      ],
+      "updated_cards": [],
+      "total_cards": 14148,
+      "added_count": 5,
+      "updated_count": 0
+    },
+    {
       "version": "202612041118",
       "sync_date": "2026-12-04T08:04:53Z",
       "added_cards": [
