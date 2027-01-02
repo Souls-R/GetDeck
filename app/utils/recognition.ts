@@ -146,7 +146,8 @@ export function locateFastPreRoiFromRgba(
                 const idx = y * sw + x;
                 const gx = Math.abs(lum[idx + 1] - lum[idx - 1]);
                 const gy = Math.abs(lum[idx + sw] - lum[idx - sw]);
-                const c = sat[idx];
+                const monoContrast = lum[idx] > 105 ? Math.min(90, (gx + gy) * 0.85) : 0;
+                const c = Math.max(sat[idx], monoContrast);
                 s +=
                     (Math.min(80, gx) * 0.4 + Math.min(80, gy) * 0.25) *
                         (0.25 + Math.min(90, c) / 60) +
